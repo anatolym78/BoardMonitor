@@ -53,5 +53,18 @@
         <file>Resources/icons8-sessions_day-16.png</file>
         <file>Resources/icons8-chart-16.png</file>
         <file>Resources/icons8-remove_chart-16.png</file>
+        <file>Resources/icons8-check-chart-16.png</file>
+        <file>Resources/icons8-uncheck-chart-16.png</file>
+        <file>Resources/icons8-clear-all-charts-16.png</file>
+        <file>Resources/icons8-merge_charts-16.png</file>
+        <file>Resources/icons8-remove-session-16.png</file>
+        <file>Resources/icons8-save-session-16.png</file>
+        <file>Resources/icons8-send-to-board-16.png</file>
+        <file>Resources/icons8-pause-16.png</file>
+        <file>Resources/icons8-play-16.png</file>
+        <file>Resources/icons8-stop-16.png</file>
+        <file>Resources/icons8-pause-24.png</file>
+        <file>Resources/icons8-play-24.png</file>
+        <file>Resources/icons8-stop-24.png</file>
     </qresource>
 </RCC>

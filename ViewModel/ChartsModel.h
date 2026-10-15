@@ -50,6 +50,8 @@ public:
 	int findChartIndex(const QString& label) const;
 
 	bool selectChart(int index, bool keepSelection);
+	/** Выставить выделение явно (для checkable-кнопки на чарте). */
+	void setChartSelected(int index, bool selected, bool keepOthers = true);
 	void clearSelection();
 	QList<int> selectedIndices() const;
 	bool canMergeCharts() const;

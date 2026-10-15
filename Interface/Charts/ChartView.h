@@ -16,7 +16,7 @@ class QResizeEvent;
  *
  * Живёт в сетке ChartsPanel. Точки серий пишет ChartsPanel.
  * Колёсико — вертикальный масштаб 0.5…5.0 относительно курсора; ЛКМ сбрасывает в 1.0.
- * Кнопка в правом верхнем углу удаляет график из ChartsModel.
+ * Слева сверху — checkable-кнопка выделения; справа сверху — удаление графика.
  */
 class ChartView : public QCustomPlot
 {
@@ -53,11 +53,13 @@ protected:
 
 private:
 	void updateBackground();
+	void updateSelectButtonAppearance();
 	void setHoveredGraph(QCPGraph* graph);
 	void applyZoomedRange(const double* anchorY);
 	void updateZoomLabel();
 	void positionOverlayControls();
 	void onRemoveClicked();
+	void onSelectToggled(bool checked);
 
 	int m_row = 0;
 	int m_column = 0;
@@ -66,7 +68,10 @@ private:
 
 	ChartsModel* m_chartsModel = nullptr;
 	QCPGraph* m_hoveredGraph = nullptr;
+	QToolButton* m_selectButton = nullptr;
 	QToolButton* m_removeButton = nullptr;
+	QIcon m_iconChecked;
+	QIcon m_iconUnchecked;
 
 	double m_baseLower = 0.0;
 	double m_baseUpper = 1.0;

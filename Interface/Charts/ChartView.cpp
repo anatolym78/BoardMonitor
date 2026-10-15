@@ -4,6 +4,7 @@
 #include <QIcon>
 #include <QMouseEvent>
 #include <QResizeEvent>
+#include <QSignalBlocker>
 #include <QToolButton>
 #include <QWheelEvent>
 #include <QtMath>
@@ -41,6 +42,21 @@ ChartView::ChartView(int chartIndex, int row, int column, QWidget* parent)
 	m_zoomLabel->setClipToAxisRect(false);
 	updateZoomLabel();
 
+	m_iconChecked = QIcon(QStringLiteral(":/Resources/icons8-check-chart-16.png"));
+	m_iconUnchecked = QIcon(QStringLiteral(":/Resources/icons8-uncheck-chart-16.png"));
+
+	m_selectButton = new QToolButton(this);
+	m_selectButton->setCheckable(true);
+	m_selectButton->setChecked(false);
+	m_selectButton->setIconSize(QSize(16, 16));
+	m_selectButton->setFixedSize(20, 20);
+	m_selectButton->setAutoRaise(true);
+	m_selectButton->setCursor(Qt::PointingHandCursor);
+	m_selectButton->setToolTip(tr("Select chart"));
+	m_selectButton->setFocusPolicy(Qt::NoFocus);
+	updateSelectButtonAppearance();
+	connect(m_selectButton, &QToolButton::toggled, this, &ChartView::onSelectToggled);
+
 	m_removeButton = new QToolButton(this);
 	m_removeButton->setIcon(QIcon(QStringLiteral(":/Resources/icons8-remove_chart-16.png")));
 	m_removeButton->setIconSize(QSize(16, 16));
@@ -61,6 +77,12 @@ void ChartView::setSelected(bool selected)
 	}
 
 	m_selected = selected;
+	if (m_selectButton)
+	{
+		const QSignalBlocker blocker(m_selectButton);
+		m_selectButton->setChecked(selected);
+		updateSelectButtonAppearance();
+	}
 	updateBackground();
 }
 
@@ -154,15 +176,45 @@ void ChartView::updateZoomLabel()
 
 void ChartView::positionOverlayControls()
 {
-	if (!m_removeButton)
+	const int y = kOverlayMargin;
+
+	if (m_selectButton)
+	{
+		m_selectButton->move(kOverlayMargin, y);
+		m_selectButton->raise();
+	}
+
+	if (m_removeButton)
+	{
+		const int x = width() - kOverlayMargin - m_removeButton->width();
+		m_removeButton->move(qMax(0, x), y);
+		m_removeButton->raise();
+	}
+}
+
+void ChartView::updateSelectButtonAppearance()
+{
+	if (!m_selectButton)
 	{
 		return;
 	}
 
-	const int x = width() - kOverlayMargin - m_removeButton->width();
-	const int y = kOverlayMargin;
-	m_removeButton->move(qMax(0, x), y);
-	m_removeButton->raise();
+	const bool checked = m_selectButton->isChecked();
+	m_selectButton->setIcon(checked ? m_iconChecked : m_iconUnchecked);
+	m_selectButton->setToolTip(checked ? tr("Deselect chart") : tr("Select chart"));
+}
+
+void ChartView::onSelectToggled(bool checked)
+{
+	updateSelectButtonAppearance();
+	if (!m_chartsModel)
+	{
+		m_selected = checked;
+		updateBackground();
+		return;
+	}
+
+	m_chartsModel->setChartSelected(m_chartIndex, checked, true);
 }
 
 void ChartView::onRemoveClicked()

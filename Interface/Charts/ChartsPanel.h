@@ -65,6 +65,7 @@ public:
 
 signals:
 	void chartRemoveRequested(int chartIndex);
+	void hideAllChartsRequested();
 
 protected:
 	bool eventFilter(QObject* watched, QEvent* event) override;

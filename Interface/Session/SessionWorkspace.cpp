@@ -40,19 +40,11 @@ SessionWorkspace::SessionWorkspace(Session* session, QWidget *parent) : QFrame(p
 	connect(m_hideChartButton, &QToolButton::clicked, this, &SessionWorkspace::onHideChartButtonClicked);
 	m_hideChartButton->hide();
 
-	m_hideAllChartsButton = new QToolButton(this);
-	m_hideAllChartsButton->setIcon(QIcon(":/Resources/icons8-erase-32.png"));
-	m_hideAllChartsButton->setIconSize(QSize(32, 32));
-	m_hideAllChartsButton->setToolTip(tr("Hide all charts"));
-	m_hideAllChartsButton->setAutoRaise(true);
-	connect(m_hideAllChartsButton, &QToolButton::clicked, this, &SessionWorkspace::onHideAllChartsButtonClicked);
-
 	QHBoxLayout* chartButtonsLayout = new QHBoxLayout();
 	chartButtonsLayout->setContentsMargins(0, 0, 0, 0);
 	chartButtonsLayout->setSpacing(2);
 	chartButtonsLayout->addWidget(m_showChartButton, 0, Qt::AlignLeft);
 	chartButtonsLayout->addWidget(m_hideChartButton, 0, Qt::AlignLeft);
-	chartButtonsLayout->addWidget(m_hideAllChartsButton, 0, Qt::AlignLeft);
 	chartButtonsLayout->addStretch(1);
 
 	m_parametersTree = new TelemetryDataView(this);
@@ -75,6 +67,8 @@ SessionWorkspace::SessionWorkspace(Session* session, QWidget *parent) : QFrame(p
 			m_session->removeChart(chartIndex);
 		}
 	});
+	connect(m_chartsPanel, &ChartsPanel::hideAllChartsRequested,
+		this, &SessionWorkspace::onHideAllChartsButtonClicked);
 	m_trajectoryMap = new TrajectoryMapView(this);
 	m_playerView = new PlaybackView(this);
 

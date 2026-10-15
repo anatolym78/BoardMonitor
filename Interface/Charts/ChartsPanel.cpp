@@ -214,16 +214,28 @@ ChartsPanel::ChartsPanel(QWidget* parent)
 	m_columnSlider->hide();
 
 	QToolButton* mergeButton = new QToolButton(this);
-	mergeButton->setIcon(QIcon(":/Resources/icons8-merge-documents-32.png"));
-	mergeButton->setIconSize(QSize(32, 32));
+	mergeButton->setIcon(QIcon(QStringLiteral(":/Resources/icons8-merge_charts-16.png")));
+	mergeButton->setIconSize(QSize(16, 16));
+	mergeButton->setFixedSize(20, 20);
 	mergeButton->setToolTip(tr("Merge selected charts"));
 	mergeButton->setAutoRaise(true);
+	mergeButton->setFocusPolicy(Qt::NoFocus);
 	connect(mergeButton, &QToolButton::clicked, this, &ChartsPanel::onMergeChartsClicked);
+
+	QToolButton* clearAllButton = new QToolButton(this);
+	clearAllButton->setIcon(QIcon(QStringLiteral(":/Resources/icons8-clear-all-charts-16.png")));
+	clearAllButton->setIconSize(QSize(16, 16));
+	clearAllButton->setFixedSize(20, 20);
+	clearAllButton->setToolTip(tr("Hide all charts"));
+	clearAllButton->setAutoRaise(true);
+	clearAllButton->setFocusPolicy(Qt::NoFocus);
+	connect(clearAllButton, &QToolButton::clicked, this, &ChartsPanel::hideAllChartsRequested);
 
 	topBarLayout->addWidget(m_columnsLabel, 0, Qt::AlignLeft | Qt::AlignVCenter);
 	topBarLayout->addWidget(m_columnSlider, 0, Qt::AlignLeft | Qt::AlignVCenter);
 	topBarLayout->addSpacing(8);
 	topBarLayout->addWidget(mergeButton, 0, Qt::AlignLeft);
+	topBarLayout->addWidget(clearAllButton, 0, Qt::AlignLeft);
 	topBarLayout->addStretch(1);
 	mainLayout->addLayout(topBarLayout);
 

@@ -37,14 +37,17 @@ MainWindow::MainWindow(QWidget *parent)
 {
 	ui->setupUi(this);
 
-	ui->buttonSaveRecord->setIcon(QIcon(":/Resources/icons8-save-32.png"));
-	ui->buttonSaveRecord->setIconSize(QSize(32, 32));
+	ui->buttonSaveRecord->setIcon(QIcon(QStringLiteral(":/Resources/icons8-save-session-16.png")));
+	ui->buttonSaveRecord->setIconSize(QSize(16, 16));
+	ui->buttonSaveRecord->setFixedSize(20, 20);
 
-	ui->buttonDeleteRecord->setIcon(QIcon(":/Resources/icons8-delete-32.png"));
-	ui->buttonDeleteRecord->setIconSize(QSize(32, 32));
+	ui->buttonDeleteRecord->setIcon(QIcon(QStringLiteral(":/Resources/icons8-remove-session-16.png")));
+	ui->buttonDeleteRecord->setIconSize(QSize(16, 16));
+	ui->buttonDeleteRecord->setFixedSize(20, 20);
 
-	ui->buttonSendToBoard->setIcon(QIcon(":/Resources/icons8-send-32.png"));
-	ui->buttonSendToBoard->setIconSize(QSize(32, 32));
+	ui->buttonSendToBoard->setIcon(QIcon(QStringLiteral(":/Resources/icons8-send-to-board-16.png")));
+	ui->buttonSendToBoard->setIconSize(QSize(16, 16));
+	ui->buttonSendToBoard->setFixedSize(20, 20);
 
 	connect(ui->buttonSaveRecord, &QToolButton::clicked, this, &MainWindow::saveRecord);
 	connect(ui->buttonDeleteRecord, &QToolButton::clicked, this, &MainWindow::deleteRecord);

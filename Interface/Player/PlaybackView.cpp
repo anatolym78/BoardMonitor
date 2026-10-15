@@ -12,17 +12,21 @@ PlaybackView::PlaybackView(QWidget *parent)
 	: QWidget(parent)
 {
 	m_playPauseButton = new QToolButton(this);
-	m_playPauseButton->setIcon(QIcon(":/Resources/icons8-pause-yellow-32.png"));
-	m_playPauseButton->setIconSize(QSize(32, 32));
+	m_playPauseButton->setIcon(QIcon(QStringLiteral(":/Resources/icons8-pause-24.png")));
+	m_playPauseButton->setIconSize(QSize(24, 24));
+	m_playPauseButton->setFixedSize(28, 28);
 	m_playPauseButton->setToolTip(tr("Pause"));
 	m_playPauseButton->setAutoRaise(true);
 	m_playPauseButton->setCheckable(true);
+	m_playPauseButton->setFocusPolicy(Qt::NoFocus);
 
 	m_stopButton = new QToolButton(this);
-	m_stopButton->setIcon(QIcon(":/Resources/icons8-stop-red-32.png"));
-	m_stopButton->setIconSize(QSize(32, 32));
+	m_stopButton->setIcon(QIcon(QStringLiteral(":/Resources/icons8-stop-24.png")));
+	m_stopButton->setIconSize(QSize(24, 24));
+	m_stopButton->setFixedSize(28, 28);
 	m_stopButton->setToolTip(tr("Stop"));
 	m_stopButton->setAutoRaise(true);
+	m_stopButton->setFocusPolicy(Qt::NoFocus);
 
 	m_positionSlider = new QSlider(Qt::Horizontal, this);
 	m_positionSlider->setMinimum(0);
@@ -95,12 +99,12 @@ void PlaybackView::onPlayButtonToggled()
 {
 	if (m_playPauseButton->isChecked())
 	{
-		m_playPauseButton->setIcon(QIcon(":/Resources/icons8-pause-32.png"));
+		m_playPauseButton->setIcon(QIcon(QStringLiteral(":/Resources/icons8-pause-24.png")));
 		m_playPauseButton->setToolTip(tr("Pause"));
 	}
 	else
 	{
-		m_playPauseButton->setIcon(QIcon(":/Resources/icons8-play-32.png"));
+		m_playPauseButton->setIcon(QIcon(QStringLiteral(":/Resources/icons8-play-24.png")));
 		m_playPauseButton->setToolTip(tr("Play"));
 	}
 }

@@ -382,6 +382,38 @@ bool ChartsModel::selectChart(int index, bool keepSelection)
 	return true;
 }
 
+void ChartsModel::setChartSelected(int index, bool selected, bool keepOthers)
+{
+	if (index < 0 || index >= m_charts.count())
+	{
+		return;
+	}
+
+	bool changed = false;
+	if (!keepOthers)
+	{
+		for (int i = 0; i < m_charts.count(); ++i)
+		{
+			const bool want = (i == index) ? selected : false;
+			if (m_charts[i].isSelected != want)
+			{
+				m_charts[i].isSelected = want;
+				changed = true;
+			}
+		}
+	}
+	else if (m_charts[index].isSelected != selected)
+	{
+		m_charts[index].isSelected = selected;
+		changed = true;
+	}
+
+	if (changed)
+	{
+		emit selectionChanged();
+	}
+}
+
 void ChartsModel::clearSelection()
 {
 	for (auto& chart : m_charts)
