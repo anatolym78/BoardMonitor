@@ -21,6 +21,10 @@ public:
     void setModel(QAbstractItemModel* model) override;
     void applyDefaultExpansion();
 
+    /** Не раздувать QSplitter по ширине самых длинных подписей (ResizeToContents). */
+    QSize sizeHint() const override;
+    QSize minimumSizeHint() const override;
+
     void mouseMoveEvent(QMouseEvent* event) override;
     void leaveEvent(QEvent* event) override;
 

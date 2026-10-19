@@ -2,6 +2,7 @@
 
 #include <QHeaderView>
 #include <QMouseEvent>
+#include <QSizePolicy>
 
 #include "../Tools/TelemetryDelegate.h"
 #include "../../ViewModel/BoardParametersTreeModel.h"
@@ -21,10 +22,22 @@ TelemetryDataView::TelemetryDataView(QWidget *parent)
 	setExpandsOnDoubleClick(true);
 	setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
 	setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);
+	// Preferred + свой sizeHint: иначе после загрузки записи дерево «разъезжает» сплиттер
+	setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Expanding);
 
 	header()->hide();
 
 	setMouseTracking(true);
+}
+
+QSize TelemetryDataView::sizeHint() const
+{
+	return QSize(280, 240);
+}
+
+QSize TelemetryDataView::minimumSizeHint() const
+{
+	return QSize(200, 120);
 }
 
 void TelemetryDataView::setModel(QAbstractItemModel* model)

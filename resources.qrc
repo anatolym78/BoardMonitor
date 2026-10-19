@@ -60,11 +60,18 @@
         <file>Resources/icons8-remove-session-16.png</file>
         <file>Resources/icons8-save-session-16.png</file>
         <file>Resources/icons8-send-to-board-16.png</file>
+        <file>Resources/icons8-board-16.png</file>
         <file>Resources/icons8-pause-16.png</file>
         <file>Resources/icons8-play-16.png</file>
         <file>Resources/icons8-stop-16.png</file>
         <file>Resources/icons8-pause-24.png</file>
         <file>Resources/icons8-play-24.png</file>
         <file>Resources/icons8-stop-24.png</file>
+        <file>Resources/icons8-data-source-16.png</file>
+        <file>Resources/icons8-view-16.png</file>
+        <file>Resources/icons8-player-discrete-16.png</file>
+        <file>Resources/icons8-real_time-16.png</file>
+        <file>Resources/icons8-player_discrete-24.png</file>
+        <file>Resources/icons8-real-time-24.png</file>
     </qresource>
 </RCC>

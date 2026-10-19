@@ -1,9 +1,11 @@
 #include "PlaybackView.h"
 
 #include <QHBoxLayout>
+#include <QIcon>
 #include <QToolButton>
 #include <QSlider>
 #include <QLabel>
+#include <QSignalBlocker>
 #include <QSizePolicy>
 #include <QTime>
 #include "../../ViewModel/DataPlayer.h"
@@ -41,31 +43,44 @@ PlaybackView::PlaybackView(QWidget *parent)
 	font.setPointSize(11);
 	m_infoLabel->setFont(font);
 	m_infoLabel->setText("00:00 / 00:00");
+	m_infoLabel->setAlignment(Qt::AlignVCenter | Qt::AlignLeft);
+
+	m_realTimeButton = new QToolButton(this);
+	m_realTimeButton->setIcon(QIcon(QStringLiteral(":/Resources/icons8-real-time-24.png")));
+	m_realTimeButton->setIconSize(QSize(24, 24));
+	m_realTimeButton->setFixedSize(28, 28);
+	m_realTimeButton->setCheckable(true);
+	m_realTimeButton->setAutoRaise(true);
+	m_realTimeButton->setFocusPolicy(Qt::NoFocus);
+
+	m_discreteButton = new QToolButton(this);
+	m_discreteButton->setIcon(QIcon(QStringLiteral(":/Resources/icons8-player_discrete-24.png")));
+	m_discreteButton->setIconSize(QSize(24, 24));
+	m_discreteButton->setFixedSize(28, 28);
+	m_discreteButton->setCheckable(true);
+	m_discreteButton->setAutoRaise(true);
+	m_discreteButton->setFocusPolicy(Qt::NoFocus);
 
 	m_mainLayout = new QHBoxLayout(this);
-	m_mainLayout->addWidget(m_playPauseButton);
-	m_mainLayout->addWidget(m_stopButton);
-	m_mainLayout->addWidget(m_positionSlider);
-	m_mainLayout->addWidget(m_infoLabel);
 	m_mainLayout->setContentsMargins(5, 5, 5, 5);
-	m_mainLayout->setSpacing(5);
+	m_mainLayout->setSpacing(7);
+	m_mainLayout->setAlignment(Qt::AlignVCenter);
+	m_mainLayout->addWidget(m_playPauseButton, 0, Qt::AlignVCenter);
+	m_mainLayout->addWidget(m_stopButton, 0, Qt::AlignVCenter);
+	m_mainLayout->addWidget(m_positionSlider, 0, Qt::AlignVCenter);
+	m_mainLayout->addWidget(m_infoLabel, 0, Qt::AlignVCenter);
+	m_mainLayout->addWidget(m_realTimeButton, 0, Qt::AlignVCenter);
+	m_mainLayout->addWidget(m_discreteButton, 0, Qt::AlignVCenter);
 
 	connect(m_playPauseButton, &QToolButton::toggled, this, &PlaybackView::onPlayButtonToggled);
 	connect(m_stopButton, &QToolButton::clicked, this, [this]()
 	{
 		if (m_player) m_player->stop();
 	});
+	connect(m_realTimeButton, &QToolButton::toggled, this, &PlaybackView::onRealTimeButtonToggled);
+	connect(m_discreteButton, &QToolButton::toggled, this, &PlaybackView::onDiscreteButtonToggled);
 
-	// Исходный QSlider не используется
-	// connect(m_positionSlider, &QSlider::sliderMoved, this, [this](int value)
-	// {
-	// 	const double elapsedSeconds = sliderToSeconds(value);
-	// 	if (m_player)
-	// 	{
-	// 		m_player->setElapsedTime(elapsedSeconds);
-	// 	}
-	// 	updateInfoLabel(elapsedSeconds, m_player ? m_player->sessionDuration() : 0.0);
-	// });
+	updateModeButtons();
 }
 
 void PlaybackView::setTimelineStrip(QWidget* strip)
@@ -90,7 +105,7 @@ void PlaybackView::setTimelineStrip(QWidget* strip)
 
 	const int infoIndex = m_mainLayout->indexOf(m_infoLabel);
 	m_mainLayout->insertWidget(infoIndex >= 0 ? infoIndex : m_mainLayout->count(),
-		m_timelineStrip, /*stretch*/ 1);
+		m_timelineStrip, /*stretch*/ 1, Qt::AlignVCenter);
 	m_timelineStrip->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
 	m_timelineStrip->show();
 }
@@ -113,10 +128,12 @@ void PlaybackView::setScrubMode(AppSettings::PlayerScrubMode mode)
 {
 	if (m_scrubMode == mode)
 	{
+		updateModeButtons();
 		return;
 	}
 
 	m_scrubMode = mode;
+	updateModeButtons();
 	updateSliderRange();
 }
 
@@ -124,14 +141,75 @@ void PlaybackView::setTimeDisplayMode(AppSettings::PlayerTimeDisplayMode mode)
 {
 	if (m_timeDisplayMode == mode)
 	{
+		updateModeButtons();
 		return;
 	}
 
 	m_timeDisplayMode = mode;
+	updateModeButtons();
 
 	const double elapsed = m_player ? m_player->elapsedTime() : 0.0;
 	const double duration = m_player ? m_player->sessionDuration() : 0.0;
 	updateInfoLabel(elapsed, duration);
+}
+
+void PlaybackView::updateModeButtons()
+{
+	if (m_realTimeButton)
+	{
+		const QSignalBlocker blocker(m_realTimeButton);
+		const bool real = (m_timeDisplayMode == AppSettings::PlayerTimeDisplayMode::Real);
+		m_realTimeButton->setChecked(real);
+		// Tooltip — режим, который включится по клику
+		m_realTimeButton->setToolTip(real
+			? tr("Включить локальное время")
+			: tr("Включить реальное время"));
+	}
+
+	if (m_discreteButton)
+	{
+		const QSignalBlocker blocker(m_discreteButton);
+		const bool discrete = (m_scrubMode == AppSettings::PlayerScrubMode::DiscreteSecond);
+		m_discreteButton->setChecked(discrete);
+		m_discreteButton->setToolTip(discrete
+			? tr("Включить непрерывное время")
+			: tr("Включить дискретное время (1 с)"));
+	}
+}
+
+void PlaybackView::onRealTimeButtonToggled(bool checked)
+{
+	const auto mode = checked
+		? AppSettings::PlayerTimeDisplayMode::Real
+		: AppSettings::PlayerTimeDisplayMode::Local;
+	if (m_timeDisplayMode == mode)
+	{
+		updateModeButtons();
+		return;
+	}
+	m_timeDisplayMode = mode;
+	updateModeButtons();
+
+	const double elapsed = m_player ? m_player->elapsedTime() : 0.0;
+	const double duration = m_player ? m_player->sessionDuration() : 0.0;
+	updateInfoLabel(elapsed, duration);
+	emit timeDisplayModeChanged(mode);
+}
+
+void PlaybackView::onDiscreteButtonToggled(bool checked)
+{
+	const auto mode = checked
+		? AppSettings::PlayerScrubMode::DiscreteSecond
+		: AppSettings::PlayerScrubMode::Continuous;
+	if (m_scrubMode == mode)
+	{
+		updateModeButtons();
+		return;
+	}
+	m_scrubMode = mode;
+	updateModeButtons();
+	updateSliderRange();
+	emit scrubModeChanged(mode);
 }
 
 void PlaybackView::updateSliderRange()

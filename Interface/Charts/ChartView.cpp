@@ -52,7 +52,7 @@ ChartView::ChartView(int chartIndex, int row, int column, QWidget* parent)
 	m_selectButton->setFixedSize(20, 20);
 	m_selectButton->setAutoRaise(true);
 	m_selectButton->setCursor(Qt::PointingHandCursor);
-	m_selectButton->setToolTip(tr("Select chart"));
+	m_selectButton->setToolTip(tr("Выделить чарт"));
 	m_selectButton->setFocusPolicy(Qt::NoFocus);
 	updateSelectButtonAppearance();
 	connect(m_selectButton, &QToolButton::toggled, this, &ChartView::onSelectToggled);
@@ -63,7 +63,7 @@ ChartView::ChartView(int chartIndex, int row, int column, QWidget* parent)
 	m_removeButton->setFixedSize(20, 20);
 	m_removeButton->setAutoRaise(true);
 	m_removeButton->setCursor(Qt::PointingHandCursor);
-	m_removeButton->setToolTip(tr("Remove chart"));
+	m_removeButton->setToolTip(tr("Удалить чарт"));
 	m_removeButton->setFocusPolicy(Qt::NoFocus);
 	connect(m_removeButton, &QToolButton::clicked, this, &ChartView::onRemoveClicked);
 	positionOverlayControls();
@@ -201,7 +201,7 @@ void ChartView::updateSelectButtonAppearance()
 
 	const bool checked = m_selectButton->isChecked();
 	m_selectButton->setIcon(checked ? m_iconChecked : m_iconUnchecked);
-	m_selectButton->setToolTip(checked ? tr("Deselect chart") : tr("Select chart"));
+	m_selectButton->setToolTip(checked ? tr("Снять выделение") : tr("Выделить чарт"));
 }
 
 void ChartView::onSelectToggled(bool checked)

@@ -42,7 +42,7 @@ int main(int argc, char *argv[])
 
 	MainWindow mainWindow;
 	mainWindow.setApp(&app);
-	mainWindow.showMaximized();
+	mainWindow.showWithSavedState();
 	//mainWindow.expandLiveDataTelemetry();
 
 	return app.exec();

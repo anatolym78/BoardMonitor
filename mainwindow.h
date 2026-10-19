@@ -14,6 +14,8 @@ class ChartBuilder;
 class QActionGroup;
 class QMenu;
 class QToolButton;
+class QTimer;
+class QCloseEvent;
 class SessionWorkspace;
 QT_BEGIN_NAMESPACE
 namespace Ui {
@@ -32,12 +34,20 @@ public:
     // Методы для работы с приложением
     void setApp(BoardStationApp *app);
     BoardStationApp* app() const;
+
+    /** Показать окно с геометрией/maximized и ширинами панелей из settings. */
+    void showWithSavedState();
     
     void saveRecord();
     void deleteRecord();
     void sendMessageToBoard();
 
     void expandLiveDataTelemetry();
+
+protected:
+    void closeEvent(QCloseEvent* event) override;
+    void changeEvent(QEvent* event) override;
+    bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
     Ui::MainWindow *ui;
@@ -66,6 +76,19 @@ private:
     void applyPlayerSettingsToWorkspace(SessionWorkspace* workspace);
     void applyChartsSettingsToAllViews();
     void applyChartsSettingsToWorkspace(SessionWorkspace* workspace);
+    void setupViewPanelSettings();
+    void applyUiPanelSettings();
+    void saveUiPanelSettings();
+    bool shouldPersistDockVisibility() const;
+    void onHideAllPanelsToggled(bool checked);
+    void updateSessionToolbarButtons();
+    void wireSessionWorkspaceLayout(SessionWorkspace* workspace);
+    void applyPanelWidthsForCurrentState();
+    void capturePanelWidthsForCurrentState();
+    void schedulePersistLayout();
+    void persistLayoutNow();
+    int currentParametersPanelWidthSetting() const;
+    int currentSidePanelWidthSetting() const;
 
 private:
     QActionGroup* m_pluginsActionGroup = nullptr;
@@ -79,6 +102,10 @@ private:
     QToolButton* m_sideCollapseButton = nullptr;
     bool m_sideCollapsed = false;
     int m_sideExpandedWidth = 360;
+    bool m_updatingUiPanels = false;
+    bool m_applyingPanelWidths = false;
+    bool m_closing = false;
+    QTimer* m_persistLayoutTimer = nullptr;
 };
 
 #endif // MAINWINDOW_H

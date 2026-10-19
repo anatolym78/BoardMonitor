@@ -90,7 +90,7 @@
            <item>
             <widget class="QToolButton" name="buttonSaveRecord">
              <property name="toolTip">
-              <string>Save session</string>
+              <string>Сохранить сессию</string>
              </property>
              <property name="autoRaise">
               <bool>true</bool>
@@ -100,7 +100,7 @@
            <item>
             <widget class="QToolButton" name="buttonDeleteRecord">
              <property name="toolTip">
-              <string>Delete session</string>
+              <string>Удалить сессию</string>
              </property>
              <property name="autoRaise">
               <bool>true</bool>
@@ -141,7 +141,7 @@
            <item>
             <widget class="QToolButton" name="buttonSendToBoard">
              <property name="toolTip">
-              <string>Send to drone</string>
+              <string>Отправить на борт</string>
              </property>
              <property name="autoRaise">
               <bool>true</bool>
@@ -244,6 +244,8 @@
     </property>
     <addaction name="action"/>
     <addaction name="actionSidePanel"/>
+    <addaction name="separator"/>
+    <addaction name="actionHideAllPanels"/>
    </widget>
    <addaction name="menu"/>
   </widget>
@@ -255,7 +257,15 @@
   </action>
   <action name="actionSidePanel">
    <property name="text">
-    <string>Панель сессий</string>
+    <string>Правая панель</string>
+   </property>
+  </action>
+  <action name="actionHideAllPanels">
+   <property name="text">
+    <string>Скрыть всё</string>
+   </property>
+   <property name="checkable">
+    <bool>true</bool>
    </property>
   </action>
  </widget>

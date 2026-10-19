@@ -114,6 +114,7 @@ private:
 	void reindexChartViews();
 	void onColumnCountChanged(int columns);
 	void onMergeChartsClicked();
+	void updateToolbarButtonsVisibility();
 
 	ChartView* getChartView(int chartIndex) const;
 	QList<ChartView*> chartViewList() const;
@@ -134,6 +135,8 @@ private:
 	QGridLayout* m_gridLayout = nullptr;
 	QSlider* m_columnSlider = nullptr;
 	QLabel* m_columnsLabel = nullptr;
+	QToolButton* m_mergeButton = nullptr;
+	QToolButton* m_clearAllButton = nullptr;
 	int m_columnCount = 1;
 
 	QList<ChartRuntime> m_charts;

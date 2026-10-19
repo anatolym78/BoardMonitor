@@ -38,9 +38,16 @@ public:
 	void setTimeDisplayMode(AppSettings::PlayerTimeDisplayMode mode);
 	AppSettings::PlayerTimeDisplayMode timeDisplayMode() const { return m_timeDisplayMode; }
 
+signals:
+	void scrubModeChanged(AppSettings::PlayerScrubMode mode);
+	void timeDisplayModeChanged(AppSettings::PlayerTimeDisplayMode mode);
+
 private:
 	void updateInfoLabel(double elapsedSeconds, double durationSeconds);
 	void updateSliderRange();
+	void updateModeButtons();
+	void onRealTimeButtonToggled(bool checked);
+	void onDiscreteButtonToggled(bool checked);
 	int secondsToSlider(double seconds) const;
 	double sliderToSeconds(int value) const;
 	QString formatDuration(double seconds) const;
@@ -54,6 +61,8 @@ private:
 	QSlider* m_positionSlider;
 	QWidget* m_timelineStrip = nullptr;
 	QLabel* m_infoLabel;
+	QToolButton* m_realTimeButton = nullptr;
+	QToolButton* m_discreteButton = nullptr;
 	DataPlayer* m_player = nullptr;
 	AppSettings::PlayerScrubMode m_scrubMode = AppSettings::PlayerScrubMode::DiscreteSecond;
 	AppSettings::PlayerTimeDisplayMode m_timeDisplayMode = AppSettings::PlayerTimeDisplayMode::Local;

@@ -23,12 +23,17 @@
 #include <QMenu>
 #include <QMenuBar>
 #include <QActionGroup>
+#include <QSignalBlocker>
 #include <QDockWidget>
 #include <QHBoxLayout>
 #include <QVBoxLayout>
 #include <QLabel>
 #include <QStyle>
 #include <QBoxLayout>
+#include <QCloseEvent>
+#include <QEvent>
+#include <QResizeEvent>
+#include <QItemSelectionModel>
 
 MainWindow::MainWindow(QWidget *parent)
 	: QMainWindow(parent)
@@ -54,8 +59,19 @@ MainWindow::MainWindow(QWidget *parent)
 	connect(ui->buttonSendToBoard, &QToolButton::clicked, this, &MainWindow::sendMessageToBoard);
 	connect(ui->checkboxSendDataImmediately, &QCheckBox::stateChanged, this, &MainWindow::onCheckBoxSetDataImmediately);
 
+	ui->actionHideAllPanels->setVisible(false);
+	ui->buttonSaveRecord->hide();
+	ui->buttonDeleteRecord->hide();
+
 	setupConsoleDock();
 	setupSideDock();
+
+	m_persistLayoutTimer = new QTimer(this);
+	m_persistLayoutTimer->setSingleShot(true);
+	m_persistLayoutTimer->setInterval(400);
+	connect(m_persistLayoutTimer, &QTimer::timeout, this, &MainWindow::persistLayoutNow);
+
+	ui->sideDockWidget->installEventFilter(this);
 }
 
 MainWindow::~MainWindow()
@@ -69,6 +85,7 @@ void MainWindow::setApp(BoardStationApp *pApp)
 
 	m_app = pApp;
 	setupPluginsMenu();
+	setupViewPanelSettings();
 
 	auto sessions = pApp->sessionsModel();
 
@@ -104,6 +121,7 @@ void MainWindow::setApp(BoardStationApp *pApp)
 		{
 			auto sessionFrame = new SessionWorkspace(session, this);
 			applyPlayerSettingsToWorkspace(sessionFrame);
+			wireSessionWorkspaceLayout(sessionFrame);
 			sessionsStackView()->insertWidget(flatIndex, sessionFrame);
 			connectDataLoad(session);
 			sessionsListView()->revealFlatSessionIndex(flatIndex);
@@ -156,6 +174,7 @@ void MainWindow::setApp(BoardStationApp *pApp)
 				auto session = sessions->session(i);
 				auto sessionFrame = new SessionWorkspace(session, this);
 				applyPlayerSettingsToWorkspace(sessionFrame);
+				wireSessionWorkspaceLayout(sessionFrame);
 				sessionsStackView()->addWidget(sessionFrame);
 				connectDataLoad(session);
 			}
@@ -168,6 +187,7 @@ void MainWindow::setApp(BoardStationApp *pApp)
 		auto session = sessions->session(i);
 		auto sessionFrame = new SessionWorkspace(session, this);
 		applyPlayerSettingsToWorkspace(sessionFrame);
+		wireSessionWorkspaceLayout(sessionFrame);
 		sessionsStackView()->addWidget(sessionFrame);
 		connectDataLoad(session);
 	}
@@ -179,6 +199,7 @@ void MainWindow::setApp(BoardStationApp *pApp)
 		{
 			sessionsStackView()->setCurrentIndex(index);
 			app()->sessionsModel()->selectSession(index);
+			updateSessionToolbarButtons();
 
 			auto sessionWorkspace = sessionsStackView()->getSessionFrame(index);
 			if (!sessionWorkspace)
@@ -194,6 +215,16 @@ void MainWindow::setApp(BoardStationApp *pApp)
 					&TelemetryDataView::applyDefaultExpansion);
 			}
 		});
+
+	if (auto* sel = sessionsListView()->selectionModel())
+	{
+		connect(sel, &QItemSelectionModel::selectionChanged, this,
+			[this](const QItemSelection&, const QItemSelection&)
+			{
+				updateSessionToolbarButtons();
+			});
+	}
+	updateSessionToolbarButtons();
 		
 	//sessionsListView()->selectFirstItem();
 	auto rows = pApp->sessionsModel()->sessionCount();
@@ -330,10 +361,34 @@ void MainWindow::setupConsoleDock()
 
 	ui->action->setCheckable(true);
 	ui->action->setChecked(dock->isVisible());
-	connect(ui->action, &QAction::toggled, dock, &QWidget::setVisible);
+	// triggered (не toggled): иначе visibilityChanged→setChecked даёт цикл и ломает показ
+	connect(ui->action, &QAction::triggered, this, [this](bool checked)
+	{
+		if (m_updatingUiPanels)
+		{
+			return;
+		}
+		ui->consoleDockWidget->setVisible(checked);
+		if (!m_app)
+		{
+			return;
+		}
+		m_app->settings().setUiHideAllPanels(false);
+		m_app->settings().setUiConsoleVisible(checked);
+		saveUiPanelSettings();
+	});
 	connect(dock, &QDockWidget::visibilityChanged, this, [this](bool visible)
 	{
-		ui->action->setChecked(visible);
+		// При закрытии/сворачивании окна Qt шлёт visibilityChanged(false) —
+		// это не выбор пользователя, настройки не трогаем.
+		if (!shouldPersistDockVisibility())
+		{
+			return;
+		}
+		{
+			const QSignalBlocker blocker(ui->action);
+			ui->action->setChecked(visible);
+		}
 		if (visible && m_consoleCollapsed)
 		{
 			// После показа из меню снова прижимаем свёрнутую панель к низу
@@ -347,6 +402,12 @@ void MainWindow::setupConsoleDock()
 				resizeDocks({ui->consoleDockWidget}, {titleH}, Qt::Vertical);
 			});
 		}
+		if (m_app->settings().uiHideAllPanels())
+		{
+			m_app->settings().setUiHideAllPanels(false);
+		}
+		m_app->settings().setUiConsoleVisible(visible);
+		saveUiPanelSettings();
 	});
 }
 
@@ -410,16 +471,37 @@ void MainWindow::setupSideDock()
 	dock->setAllowedAreas(Qt::RightDockWidgetArea);
 	addDockWidget(Qt::RightDockWidgetArea, dock);
 	dock->setMinimumWidth(220);
-	resizeDocks({dock}, {m_sideExpandedWidth}, Qt::Horizontal);
+	// Ширину применит applyPanelWidthsForCurrentState после showWithSavedState
 
 	rebuildSideDockTitleBar();
 
 	ui->actionSidePanel->setCheckable(true);
 	ui->actionSidePanel->setChecked(dock->isVisible());
-	connect(ui->actionSidePanel, &QAction::toggled, dock, &QWidget::setVisible);
+	connect(ui->actionSidePanel, &QAction::triggered, this, [this](bool checked)
+	{
+		if (m_updatingUiPanels)
+		{
+			return;
+		}
+		ui->sideDockWidget->setVisible(checked);
+		if (!m_app)
+		{
+			return;
+		}
+		m_app->settings().setUiHideAllPanels(false);
+		m_app->settings().setUiSidePanelVisible(checked);
+		saveUiPanelSettings();
+	});
 	connect(dock, &QDockWidget::visibilityChanged, this, [this](bool visible)
 	{
-		ui->actionSidePanel->setChecked(visible);
+		if (!shouldPersistDockVisibility())
+		{
+			return;
+		}
+		{
+			const QSignalBlocker blocker(ui->actionSidePanel);
+			ui->actionSidePanel->setChecked(visible);
+		}
 		if (visible && m_sideCollapsed)
 		{
 			QTimer::singleShot(0, this, [this]()
@@ -432,6 +514,12 @@ void MainWindow::setupSideDock()
 				resizeDocks({ui->sideDockWidget}, {titleW}, Qt::Horizontal);
 			});
 		}
+		if (m_app->settings().uiHideAllPanels())
+		{
+			m_app->settings().setUiHideAllPanels(false);
+		}
+		m_app->settings().setUiSidePanelVisible(visible);
+		saveUiPanelSettings();
 	});
 }
 
@@ -543,6 +631,439 @@ void MainWindow::toggleSideCollapsed()
 	}
 }
 
+void MainWindow::setupViewPanelSettings()
+{
+	if (!m_app)
+	{
+		return;
+	}
+
+	ui->actionHideAllPanels->setVisible(false);
+	connect(ui->actionHideAllPanels, &QAction::toggled,
+		this, &MainWindow::onHideAllPanelsToggled);
+
+	applyUiPanelSettings();
+}
+
+void MainWindow::updateSessionToolbarButtons()
+{
+	auto* view = sessionsListView();
+	if (!view || !view->selectionModel())
+	{
+		ui->buttonSaveRecord->hide();
+		ui->buttonDeleteRecord->hide();
+		return;
+	}
+
+	const QModelIndexList selected = view->selectionModel()->selectedIndexes();
+	if (selected.isEmpty())
+	{
+		ui->buttonSaveRecord->hide();
+		ui->buttonDeleteRecord->hide();
+		return;
+	}
+
+	const QModelIndex index = selected.first();
+	if (index.data(SessionsListModel::IsDayFolderRole).toBool())
+	{
+		ui->buttonSaveRecord->hide();
+		ui->buttonDeleteRecord->hide();
+		return;
+	}
+
+	const bool isLive = index.data(SessionsListModel::IsLiveSessionRole).toBool();
+	// Live («Данные борта»): сохранить можно, удалить нельзя
+	ui->buttonSaveRecord->setVisible(isLive);
+	ui->buttonDeleteRecord->setVisible(!isLive);
+}
+
+void MainWindow::showWithSavedState()
+{
+	if (!m_app)
+	{
+		showMaximized();
+		return;
+	}
+
+	const auto& settings = m_app->settings();
+	if (!settings.uiWindowGeometry().isEmpty())
+	{
+		restoreGeometry(settings.uiWindowGeometry());
+	}
+
+	if (settings.uiWindowMaximized())
+	{
+		showMaximized();
+	}
+	else
+	{
+		show();
+	}
+
+	QTimer::singleShot(0, this, [this]()
+	{
+		applyUiPanelSettings();
+		applyPanelWidthsForCurrentState();
+	});
+}
+
+void MainWindow::wireSessionWorkspaceLayout(SessionWorkspace* workspace)
+{
+	if (!workspace)
+	{
+		return;
+	}
+
+	workspace->setParametersPanelWidth(currentParametersPanelWidthSetting());
+
+	if (auto* playerView = workspace->playerView())
+	{
+		connect(playerView, &PlaybackView::scrubModeChanged, this,
+			[this](AppSettings::PlayerScrubMode mode)
+			{
+				if (!m_app)
+				{
+					return;
+				}
+				auto& settings = m_app->settings();
+				if (settings.playerScrubMode() == mode)
+				{
+					return;
+				}
+				settings.setPlayerScrubMode(mode);
+				if (!settings.save())
+				{
+					QMessageBox::warning(this, tr("Player"), tr("Failed to save settings.json."));
+				}
+				syncPlayerScrubMenuSelection(mode);
+				applyPlayerSettingsToAllViews();
+			});
+
+		connect(playerView, &PlaybackView::timeDisplayModeChanged, this,
+			[this](AppSettings::PlayerTimeDisplayMode mode)
+			{
+				if (!m_app)
+				{
+					return;
+				}
+				auto& settings = m_app->settings();
+				if (settings.playerTimeDisplayMode() == mode)
+				{
+					return;
+				}
+				settings.setPlayerTimeDisplayMode(mode);
+				if (!settings.save())
+				{
+					QMessageBox::warning(this, tr("Player"), tr("Failed to save settings.json."));
+				}
+				syncPlayerTimeDisplayMenuSelection(mode);
+				applyPlayerSettingsToAllViews();
+			});
+	}
+
+	connect(workspace, &SessionWorkspace::parametersPanelWidthChanged,
+		this, [this](int width)
+		{
+			if (m_applyingPanelWidths || !m_app || width < 160)
+			{
+				return;
+			}
+
+			auto& settings = m_app->settings();
+			if (isMaximized())
+			{
+				settings.setUiParametersPanelWidthMaximized(width);
+			}
+			else
+			{
+				settings.setUiParametersPanelWidthNormal(width);
+			}
+
+			// Синхронизировать остальные workspace
+			m_applyingPanelWidths = true;
+			for (int i = 0; i < sessionsStackView()->count(); ++i)
+			{
+				if (auto* ws = sessionsStackView()->getSessionFrame(i))
+				{
+					if (ws->parametersPanelWidth() != width)
+					{
+						ws->setParametersPanelWidth(width);
+					}
+				}
+			}
+			m_applyingPanelWidths = false;
+			schedulePersistLayout();
+		});
+}
+
+int MainWindow::currentParametersPanelWidthSetting() const
+{
+	if (!m_app)
+	{
+		return 280;
+	}
+	return isMaximized()
+		? m_app->settings().uiParametersPanelWidthMaximized()
+		: m_app->settings().uiParametersPanelWidthNormal();
+}
+
+int MainWindow::currentSidePanelWidthSetting() const
+{
+	if (!m_app)
+	{
+		return 360;
+	}
+	return isMaximized()
+		? m_app->settings().uiSidePanelWidthMaximized()
+		: m_app->settings().uiSidePanelWidthNormal();
+}
+
+void MainWindow::applyPanelWidthsForCurrentState()
+{
+	if (!m_app)
+	{
+		return;
+	}
+
+	m_applyingPanelWidths = true;
+
+	const int sideWidth = currentSidePanelWidthSetting();
+	m_sideExpandedWidth = sideWidth;
+	if (ui->sideDockWidget->isVisible() && !m_sideCollapsed)
+	{
+		resizeDocks({ui->sideDockWidget}, {sideWidth}, Qt::Horizontal);
+	}
+
+	const int parametersWidth = currentParametersPanelWidthSetting();
+	for (int i = 0; i < sessionsStackView()->count(); ++i)
+	{
+		if (auto* ws = sessionsStackView()->getSessionFrame(i))
+		{
+			ws->setParametersPanelWidth(parametersWidth);
+		}
+	}
+
+	m_applyingPanelWidths = false;
+}
+
+void MainWindow::capturePanelWidthsForCurrentState()
+{
+	if (!m_app || m_applyingPanelWidths || m_updatingUiPanels)
+	{
+		return;
+	}
+
+	auto& settings = m_app->settings();
+	const bool maximized = isMaximized();
+
+	if (ui->sideDockWidget->isVisible() && !m_sideCollapsed)
+	{
+		const int sideWidth = ui->sideDockWidget->width();
+		if (sideWidth >= 160)
+		{
+			m_sideExpandedWidth = sideWidth;
+			if (maximized)
+			{
+				settings.setUiSidePanelWidthMaximized(sideWidth);
+			}
+			else
+			{
+				settings.setUiSidePanelWidthNormal(sideWidth);
+			}
+		}
+	}
+
+	if (auto* ws = sessionsStackView()->getSessionFrame(sessionsStackView()->currentIndex()))
+	{
+		const int parametersWidth = ws->parametersPanelWidth();
+		if (parametersWidth >= 160)
+		{
+			if (maximized)
+			{
+				settings.setUiParametersPanelWidthMaximized(parametersWidth);
+			}
+			else
+			{
+				settings.setUiParametersPanelWidthNormal(parametersWidth);
+			}
+		}
+	}
+}
+
+void MainWindow::schedulePersistLayout()
+{
+	if (m_persistLayoutTimer)
+	{
+		m_persistLayoutTimer->start();
+	}
+}
+
+void MainWindow::persistLayoutNow()
+{
+	if (!m_app)
+	{
+		return;
+	}
+
+	capturePanelWidthsForCurrentState();
+
+	auto& settings = m_app->settings();
+	settings.setUiWindowMaximized(isMaximized());
+	// Геометрию обычного окна сохраняем только в normal (иначе maximized даёт экран)
+	if (!isMaximized())
+	{
+		settings.setUiWindowGeometry(saveGeometry());
+	}
+
+	if (!settings.save())
+	{
+		qWarning() << "MainWindow: failed to persist layout to settings.json";
+	}
+}
+
+bool MainWindow::eventFilter(QObject* watched, QEvent* event)
+{
+	if (watched == ui->sideDockWidget && event->type() == QEvent::Resize
+		&& !m_applyingPanelWidths && !m_updatingUiPanels && !m_sideCollapsed)
+	{
+		schedulePersistLayout();
+	}
+	return QMainWindow::eventFilter(watched, event);
+}
+
+void MainWindow::changeEvent(QEvent* event)
+{
+	QMainWindow::changeEvent(event);
+	if (event->type() != QEvent::WindowStateChange || !m_app)
+	{
+		return;
+	}
+
+	// Ширины для каждого режима уже сохранены при resize; здесь только
+	// подставляем набор для нового состояния (normal / maximized).
+	QTimer::singleShot(0, this, [this]()
+	{
+		applyPanelWidthsForCurrentState();
+		if (!m_app)
+		{
+			return;
+		}
+		m_app->settings().setUiWindowMaximized(isMaximized());
+		if (!isMaximized())
+		{
+			m_app->settings().setUiWindowGeometry(saveGeometry());
+		}
+		m_app->settings().save();
+	});
+}
+
+void MainWindow::closeEvent(QCloseEvent* event)
+{
+	m_closing = true;
+	persistLayoutNow();
+	QMainWindow::closeEvent(event);
+}
+
+bool MainWindow::shouldPersistDockVisibility() const
+{
+	return m_app
+		&& !m_updatingUiPanels
+		&& !m_closing
+		&& isVisible()
+		&& !isMinimized();
+}
+
+void MainWindow::applyUiPanelSettings()
+{
+	if (!m_app)
+	{
+		return;
+	}
+
+	auto& settings = m_app->settings();
+	// «Скрыть всё» скрыт: сбрасываем устаревший флаг, иначе панели
+	// остаются залоченными логикой hide-all
+	if (settings.uiHideAllPanels())
+	{
+		settings.setUiHideAllPanels(false);
+	}
+
+	const bool consoleVisible = settings.uiConsoleVisible();
+	const bool sideVisible = settings.uiSidePanelVisible();
+
+	m_updatingUiPanels = true;
+	{
+		const QSignalBlocker bHide(ui->actionHideAllPanels);
+		const QSignalBlocker bConsole(ui->action);
+		const QSignalBlocker bSide(ui->actionSidePanel);
+
+		ui->actionHideAllPanels->setChecked(false);
+		ui->consoleDockWidget->setVisible(consoleVisible);
+		ui->sideDockWidget->setVisible(sideVisible);
+		ui->action->setChecked(consoleVisible);
+		ui->actionSidePanel->setChecked(sideVisible);
+	}
+	m_updatingUiPanels = false;
+}
+
+void MainWindow::saveUiPanelSettings()
+{
+	if (!m_app)
+	{
+		return;
+	}
+
+	if (!m_app->settings().save())
+	{
+		QMessageBox::warning(this, tr("Вид"), tr("Failed to save settings.json."));
+	}
+}
+
+void MainWindow::onHideAllPanelsToggled(bool checked)
+{
+	if (m_updatingUiPanels || !m_app)
+	{
+		return;
+	}
+
+	auto& settings = m_app->settings();
+	settings.setUiHideAllPanels(checked);
+
+	m_updatingUiPanels = true;
+	{
+		const QSignalBlocker bConsole(ui->action);
+		const QSignalBlocker bSide(ui->actionSidePanel);
+
+		if (checked)
+		{
+			ui->consoleDockWidget->setVisible(false);
+			ui->sideDockWidget->setVisible(false);
+			ui->action->setChecked(false);
+			ui->actionSidePanel->setChecked(false);
+		}
+		else
+		{
+			bool consoleVisible = settings.uiConsoleVisible();
+			bool sideVisible = settings.uiSidePanelVisible();
+			// Скрыты по отдельности: снятие «Скрыть всё» должно снова показать панели
+			if (!consoleVisible && !sideVisible)
+			{
+				consoleVisible = true;
+				sideVisible = true;
+				settings.setUiConsoleVisible(true);
+				settings.setUiSidePanelVisible(true);
+			}
+			ui->consoleDockWidget->setVisible(consoleVisible);
+			ui->sideDockWidget->setVisible(sideVisible);
+			ui->action->setChecked(consoleVisible);
+			ui->actionSidePanel->setChecked(sideVisible);
+		}
+	}
+	m_updatingUiPanels = false;
+
+	saveUiPanelSettings();
+}
+
 void MainWindow::setupPluginsMenu()
 {
 	if (!m_app)
@@ -550,71 +1071,110 @@ void MainWindow::setupPluginsMenu()
 		return;
 	}
 
-	auto* adapter = m_app->getDriverAdapter();
-	if (!adapter)
-	{
-		return;
-	}
+	auto* bar = menuBar();
 
-	auto* settingsMenu = menuBar()->addMenu(tr("Settings"));
-	auto* pluginsMenu = settingsMenu->addMenu(tr("Plugins"));
+	// Плагин — в начало меню (иконку на top-level не ставим: на Windows
+	// native menubar подменяет ею заголовок вместо «иконка + текст»).
+	auto* pluginMenu = new QMenu(tr("Плагин"), this);
+	if (!bar->actions().isEmpty())
+	{
+		bar->insertMenu(bar->actions().first(), pluginMenu);
+	}
+	else
+	{
+		bar->addMenu(pluginMenu);
+	}
 
 	m_pluginsActionGroup = new QActionGroup(this);
 	m_pluginsActionGroup->setExclusive(true);
 
-	const QStringList plugins = adapter->availablePlugins();
-	if (plugins.isEmpty())
+	auto* adapter = m_app->getDriverAdapter();
+	if (!adapter)
 	{
-		auto* emptyAction = pluginsMenu->addAction(tr("(no plugins in settings.json)"));
+		auto* emptyAction = pluginMenu->addAction(tr("(no driver)"));
 		emptyAction->setEnabled(false);
 	}
 	else
 	{
-		for (const QString& pluginName : plugins)
+		const QStringList plugins = adapter->availablePlugins();
+		if (plugins.isEmpty())
 		{
-			auto* action = pluginsMenu->addAction(pluginName);
-			action->setCheckable(true);
-			action->setData(pluginName);
-			action->setChecked(pluginName == adapter->currentPlugin());
-			m_pluginsActionGroup->addAction(action);
-
-			connect(action, &QAction::triggered, this, [this, pluginName](bool checked)
-			{
-				if (!checked || !m_app)
-				{
-					return;
-				}
-
-				auto* driverAdapter = m_app->getDriverAdapter();
-				if (!driverAdapter)
-				{
-					return;
-				}
-
-				if (pluginName == driverAdapter->currentPlugin())
-				{
-					return;
-				}
-
-				if (!driverAdapter->switchPlugin(pluginName))
-				{
-					QMessageBox::warning(
-						this,
-						tr("Plugins"),
-						tr("Failed to load plugin \"%1\".").arg(pluginName));
-					syncPluginsMenuSelection(driverAdapter->currentPlugin());
-				}
-			});
+			auto* emptyAction = pluginMenu->addAction(tr("(no plugins in settings.json)"));
+			emptyAction->setEnabled(false);
 		}
+		else
+		{
+			for (const QString& pluginName : plugins)
+			{
+				auto* action = pluginMenu->addAction(pluginName);
+				action->setCheckable(true);
+				action->setData(pluginName);
+				action->setChecked(pluginName == adapter->currentPlugin());
+				m_pluginsActionGroup->addAction(action);
+
+				connect(action, &QAction::triggered, this, [this, pluginName](bool checked)
+				{
+					if (!checked || !m_app)
+					{
+						return;
+					}
+
+					auto* driverAdapter = m_app->getDriverAdapter();
+					if (!driverAdapter)
+					{
+						return;
+					}
+
+					if (pluginName == driverAdapter->currentPlugin())
+					{
+						return;
+					}
+
+					if (!driverAdapter->switchPlugin(pluginName))
+					{
+						QMessageBox::warning(
+							this,
+							tr("Плагин"),
+							tr("Failed to load plugin \"%1\".").arg(pluginName));
+						syncPluginsMenuSelection(driverAdapter->currentPlugin());
+					}
+				});
+			}
+		}
+
+		connect(adapter, &DriverAdapter::currentPluginChanged,
+			this, &MainWindow::syncPluginsMenuSelection);
 	}
 
-	connect(adapter, &DriverAdapter::currentPluginChanged,
-		this, &MainWindow::syncPluginsMenuSelection);
-
+	// Settings скрыт в меню; пункты Player/Charts остаются для синхронизации с кнопками плеера
+	auto* settingsMenu = new QMenu(tr("Settings"), this);
 	setupPlayerSettingsMenu(settingsMenu);
 	setupChartsSettingsMenu(settingsMenu);
+
+	// Вид — в конец
+	if (ui->menu)
+	{
+		ui->menu->setIcon(QIcon());
+		bar->removeAction(ui->menu->menuAction());
+		bar->addMenu(ui->menu);
+	}
+
 	applyPlayerSettingsToAllViews();
 	applyChartsSettingsToAllViews();
+}
+
+void MainWindow::syncPluginsMenuSelection(const QString& pluginName)
+{
+	if (!m_pluginsActionGroup)
+	{
+		return;
+	}
+
+	const QList<QAction*> actions = m_pluginsActionGroup->actions();
+	for (QAction* action : actions)
+	{
+		action->setChecked(action->data().toString() == pluginName);
+	}
 }
 
 void MainWindow::setupPlayerSettingsMenu(QMenu* settingsMenu)
@@ -887,20 +1447,3 @@ void MainWindow::applyChartsSettingsToAllViews()
 		}
 	}
 }
-
-void MainWindow::syncPluginsMenuSelection(const QString& pluginName)
-{
-	if (!m_pluginsActionGroup)
-	{
-		return;
-	}
-
-	const QList<QAction*> actions = m_pluginsActionGroup->actions();
-	for (QAction* action : actions)
-	{
-		action->setChecked(action->data().toString() == pluginName);
-	}
-}
-
-
-

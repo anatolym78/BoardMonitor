@@ -8,6 +8,18 @@
 #include <QJsonObject>
 #include <QJsonParseError>
 
+namespace
+{
+int clampPanelWidth(int width, int fallback)
+{
+	if (width < 160)
+	{
+		return fallback;
+	}
+	return width;
+}
+}
+
 QString AppSettings::settingsFilePath()
 {
 	return QApplication::applicationDirPath() + QStringLiteral("/settings.json");
@@ -120,11 +132,29 @@ bool AppSettings::load()
 	m_chartsShowTimeCursor = charts.value(QStringLiteral("showTimeCursor")).toBool(true);
 	m_chartsValueAxisExpandOnly = charts.value(QStringLiteral("valueAxisExpandOnly")).toBool(true);
 
+	const QJsonObject ui = root.value(QStringLiteral("ui")).toObject();
+	m_uiConsoleVisible = ui.value(QStringLiteral("consoleVisible")).toBool(true);
+	m_uiSidePanelVisible = ui.value(QStringLiteral("sidePanelVisible")).toBool(true);
+	m_uiHideAllPanels = ui.value(QStringLiteral("hideAllPanels")).toBool(false);
+	m_uiWindowMaximized = ui.value(QStringLiteral("windowMaximized")).toBool(true);
+	m_uiWindowGeometry = QByteArray::fromBase64(
+		ui.value(QStringLiteral("windowGeometry")).toString().toLatin1());
+	m_uiSidePanelWidthNormal = clampPanelWidth(
+		ui.value(QStringLiteral("sidePanelWidthNormal")).toInt(360), 360);
+	m_uiSidePanelWidthMaximized = clampPanelWidth(
+		ui.value(QStringLiteral("sidePanelWidthMaximized")).toInt(360), 360);
+	m_uiParametersPanelWidthNormal = clampPanelWidth(
+		ui.value(QStringLiteral("parametersPanelWidthNormal")).toInt(280), 280);
+	m_uiParametersPanelWidthMaximized = clampPanelWidth(
+		ui.value(QStringLiteral("parametersPanelWidthMaximized")).toInt(280), 280);
+
 	qInfo() << "AppSettings: loaded" << m_plugins.size() << "plugins, current =" << m_currentPlugin
 	        << ", player.scrubMode =" << playerScrubModeToString(m_playerScrubMode)
 	        << ", player.timeDisplay =" << playerTimeDisplayModeToString(m_playerTimeDisplayMode)
 	        << ", charts.showTimeCursor =" << m_chartsShowTimeCursor
-	        << ", charts.valueAxisExpandOnly =" << m_chartsValueAxisExpandOnly;
+	        << ", charts.valueAxisExpandOnly =" << m_chartsValueAxisExpandOnly
+	        << ", ui.hideAllPanels =" << m_uiHideAllPanels
+	        << ", ui.windowMaximized =" << m_uiWindowMaximized;
 	return !m_plugins.isEmpty() && !m_currentPlugin.isEmpty();
 }
 
@@ -149,6 +179,18 @@ bool AppSettings::save() const
 	charts.insert(QStringLiteral("valueAxisExpandOnly"), m_chartsValueAxisExpandOnly);
 	root.insert(QStringLiteral("charts"), charts);
 
+	QJsonObject ui;
+	ui.insert(QStringLiteral("consoleVisible"), m_uiConsoleVisible);
+	ui.insert(QStringLiteral("sidePanelVisible"), m_uiSidePanelVisible);
+	ui.insert(QStringLiteral("hideAllPanels"), m_uiHideAllPanels);
+	ui.insert(QStringLiteral("windowMaximized"), m_uiWindowMaximized);
+	ui.insert(QStringLiteral("windowGeometry"), QString::fromLatin1(m_uiWindowGeometry.toBase64()));
+	ui.insert(QStringLiteral("sidePanelWidthNormal"), m_uiSidePanelWidthNormal);
+	ui.insert(QStringLiteral("sidePanelWidthMaximized"), m_uiSidePanelWidthMaximized);
+	ui.insert(QStringLiteral("parametersPanelWidthNormal"), m_uiParametersPanelWidthNormal);
+	ui.insert(QStringLiteral("parametersPanelWidthMaximized"), m_uiParametersPanelWidthMaximized);
+	root.insert(QStringLiteral("ui"), ui);
+
 	const QString path = settingsFilePath();
 	QFile file(path);
 	if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate))
@@ -163,7 +205,8 @@ bool AppSettings::save() const
 	        << ", player.scrubMode =" << playerScrubModeToString(m_playerScrubMode)
 	        << ", player.timeDisplay =" << playerTimeDisplayModeToString(m_playerTimeDisplayMode)
 	        << ", charts.showTimeCursor =" << m_chartsShowTimeCursor
-	        << ", charts.valueAxisExpandOnly =" << m_chartsValueAxisExpandOnly;
+	        << ", charts.valueAxisExpandOnly =" << m_chartsValueAxisExpandOnly
+	        << ", ui.hideAllPanels =" << m_uiHideAllPanels;
 	return true;
 }
 
@@ -190,6 +233,51 @@ void AppSettings::setChartsShowTimeCursor(bool enabled)
 void AppSettings::setChartsValueAxisExpandOnly(bool enabled)
 {
 	m_chartsValueAxisExpandOnly = enabled;
+}
+
+void AppSettings::setUiConsoleVisible(bool visible)
+{
+	m_uiConsoleVisible = visible;
+}
+
+void AppSettings::setUiSidePanelVisible(bool visible)
+{
+	m_uiSidePanelVisible = visible;
+}
+
+void AppSettings::setUiHideAllPanels(bool hideAll)
+{
+	m_uiHideAllPanels = hideAll;
+}
+
+void AppSettings::setUiWindowMaximized(bool maximized)
+{
+	m_uiWindowMaximized = maximized;
+}
+
+void AppSettings::setUiWindowGeometry(const QByteArray& geometry)
+{
+	m_uiWindowGeometry = geometry;
+}
+
+void AppSettings::setUiSidePanelWidthNormal(int width)
+{
+	m_uiSidePanelWidthNormal = clampPanelWidth(width, m_uiSidePanelWidthNormal);
+}
+
+void AppSettings::setUiSidePanelWidthMaximized(int width)
+{
+	m_uiSidePanelWidthMaximized = clampPanelWidth(width, m_uiSidePanelWidthMaximized);
+}
+
+void AppSettings::setUiParametersPanelWidthNormal(int width)
+{
+	m_uiParametersPanelWidthNormal = clampPanelWidth(width, m_uiParametersPanelWidthNormal);
+}
+
+void AppSettings::setUiParametersPanelWidthMaximized(int width)
+{
+	m_uiParametersPanelWidthMaximized = clampPanelWidth(width, m_uiParametersPanelWidthMaximized);
 }
 
 bool AppSettings::hasPlugin(const QString& pluginName) const

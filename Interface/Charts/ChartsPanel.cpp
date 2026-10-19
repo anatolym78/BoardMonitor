@@ -199,7 +199,7 @@ ChartsPanel::ChartsPanel(QWidget* parent)
 	QHBoxLayout* topBarLayout = new QHBoxLayout();
 	topBarLayout->setContentsMargins(2, 2, 2, 0);
 
-	m_columnsLabel = new QLabel(tr("Columns"), this);
+	m_columnsLabel = new QLabel(tr("Колонки"), this);
 	m_columnSlider = new QSlider(Qt::Horizontal, this);
 	m_columnSlider->setRange(1, 4);
 	m_columnSlider->setValue(m_columnCount);
@@ -208,36 +208,37 @@ ChartsPanel::ChartsPanel(QWidget* parent)
 	m_columnSlider->setSingleStep(1);
 	m_columnSlider->setPageStep(1);
 	m_columnSlider->setFixedWidth(110);
-	m_columnSlider->setToolTip(tr("Columns: %1").arg(m_columnCount));
+	m_columnSlider->setToolTip(tr("Колонки: %1").arg(m_columnCount));
 	connect(m_columnSlider, &QSlider::valueChanged, this, &ChartsPanel::onColumnCountChanged);
 	m_columnsLabel->hide();
 	m_columnSlider->hide();
 
-	QToolButton* mergeButton = new QToolButton(this);
-	mergeButton->setIcon(QIcon(QStringLiteral(":/Resources/icons8-merge_charts-16.png")));
-	mergeButton->setIconSize(QSize(16, 16));
-	mergeButton->setFixedSize(20, 20);
-	mergeButton->setToolTip(tr("Merge selected charts"));
-	mergeButton->setAutoRaise(true);
-	mergeButton->setFocusPolicy(Qt::NoFocus);
-	connect(mergeButton, &QToolButton::clicked, this, &ChartsPanel::onMergeChartsClicked);
+	m_mergeButton = new QToolButton(this);
+	m_mergeButton->setIcon(QIcon(QStringLiteral(":/Resources/icons8-merge_charts-16.png")));
+	m_mergeButton->setIconSize(QSize(16, 16));
+	m_mergeButton->setFixedSize(20, 20);
+	m_mergeButton->setToolTip(tr("Объединить графики"));
+	m_mergeButton->setAutoRaise(true);
+	m_mergeButton->setFocusPolicy(Qt::NoFocus);
+	connect(m_mergeButton, &QToolButton::clicked, this, &ChartsPanel::onMergeChartsClicked);
 
-	QToolButton* clearAllButton = new QToolButton(this);
-	clearAllButton->setIcon(QIcon(QStringLiteral(":/Resources/icons8-clear-all-charts-16.png")));
-	clearAllButton->setIconSize(QSize(16, 16));
-	clearAllButton->setFixedSize(20, 20);
-	clearAllButton->setToolTip(tr("Hide all charts"));
-	clearAllButton->setAutoRaise(true);
-	clearAllButton->setFocusPolicy(Qt::NoFocus);
-	connect(clearAllButton, &QToolButton::clicked, this, &ChartsPanel::hideAllChartsRequested);
+	m_clearAllButton = new QToolButton(this);
+	m_clearAllButton->setIcon(QIcon(QStringLiteral(":/Resources/icons8-clear-all-charts-16.png")));
+	m_clearAllButton->setIconSize(QSize(16, 16));
+	m_clearAllButton->setFixedSize(20, 20);
+	m_clearAllButton->setToolTip(tr("Очистить все"));
+	m_clearAllButton->setAutoRaise(true);
+	m_clearAllButton->setFocusPolicy(Qt::NoFocus);
+	connect(m_clearAllButton, &QToolButton::clicked, this, &ChartsPanel::hideAllChartsRequested);
 
 	topBarLayout->addWidget(m_columnsLabel, 0, Qt::AlignLeft | Qt::AlignVCenter);
 	topBarLayout->addWidget(m_columnSlider, 0, Qt::AlignLeft | Qt::AlignVCenter);
 	topBarLayout->addSpacing(8);
-	topBarLayout->addWidget(mergeButton, 0, Qt::AlignLeft);
-	topBarLayout->addWidget(clearAllButton, 0, Qt::AlignLeft);
+	topBarLayout->addWidget(m_mergeButton, 0, Qt::AlignLeft);
+	topBarLayout->addWidget(m_clearAllButton, 0, Qt::AlignLeft);
 	topBarLayout->addStretch(1);
 	mainLayout->addLayout(topBarLayout);
+	updateToolbarButtonsVisibility();
 
 	m_scrollArea = new QScrollArea(this);
 	m_scrollArea->setWidgetResizable(true);
@@ -287,6 +288,7 @@ void ChartsPanel::setModel(ChartsModel* chartsModel)
 	connect(m_chartsModel, &ChartsModel::seriesMoved, this, &ChartsPanel::onSeriesMoved);
 	connect(m_chartsModel, &ChartsModel::chartTitleChanged, this, &ChartsPanel::onChartTitleChanged);
 	connect(m_chartsModel, &ChartsModel::selectionChanged, this, &ChartsPanel::onSelectionChanged);
+	updateToolbarButtonsVisibility();
 }
 
 void ChartsPanel::setPlayer(DataPlayer* player)
@@ -497,6 +499,7 @@ void ChartsPanel::onChartAdded(int chartIndex, ParameterTreeItem* parameter)
 	updateCellSizes();
 	setChartTitle(chartIndex, m_chartsModel->chartTitle(chartIndex));
 	chartView->replot(QCustomPlot::rpQueued);
+	updateToolbarButtonsVisibility();
 }
 
 void ChartsPanel::addHistoryDescendantsToChart(int chartIndex, ChartView* chartView, ParameterTreeItem* item)
@@ -582,6 +585,7 @@ void ChartsPanel::onChartRemoved(int chartIndex)
 	m_charts.removeAt(chartIndex);
 	reindexChartViews();
 	updateCellSizes();
+	updateToolbarButtonsVisibility();
 }
 
 void ChartsPanel::onSeriesMoved(int targetChartIndex, const QStringList& labels)
@@ -755,6 +759,21 @@ void ChartsPanel::onSelectionChanged()
 		{
 			m_charts[i].view->setSelected(selected.contains(i));
 		}
+	}
+	updateToolbarButtonsVisibility();
+}
+
+void ChartsPanel::updateToolbarButtonsVisibility()
+{
+	const int chartCount = m_chartsModel ? m_chartsModel->chartCount() : m_charts.count();
+	if (m_clearAllButton)
+	{
+		// Видна, только если есть хотя бы один график
+		m_clearAllButton->setVisible(chartCount > 0);
+	}
+	if (m_mergeButton)
+	{
+		m_mergeButton->setVisible(m_chartsModel && m_chartsModel->canMergeCharts());
 	}
 }
 

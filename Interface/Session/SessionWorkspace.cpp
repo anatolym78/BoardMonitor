@@ -16,7 +16,9 @@
 #include <QHBoxLayout>
 #include <QTimer>
 #include <QResizeEvent>
+#include <QShowEvent>
 #include <QIcon>
+#include <QSizePolicy>
 #include "../../Model/Parameters/Tree/ParameterTreeStorage.h"
 #include "../../ViewModel/DriverDataPlayer.h"
 
@@ -58,6 +60,7 @@ SessionWorkspace::SessionWorkspace(Session* session, QWidget *parent) : QFrame(p
 	QWidget* parametersContainer = new QWidget(this);
 	parametersContainer->setLayout(parametersLayout);
 	parametersContainer->setMinimumWidth(260);
+	parametersContainer->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Expanding);
 
 	m_chartsPanel = new ChartsPanel(this);
 	connect(m_chartsPanel, &ChartsPanel::chartRemoveRequested, this, [this](int chartIndex)
@@ -84,28 +87,17 @@ SessionWorkspace::SessionWorkspace(Session* session, QWidget *parent) : QFrame(p
 	sessionTabs->addTab(m_trajectoryMap, tr("Траектория"));
 	sessionTabs->setCurrentIndex(0);
 
-	QSplitter* splitter = new QSplitter(Qt::Horizontal, this);
-	splitter->addWidget(parametersContainer);
-	splitter->addWidget(sessionTabs);
-	splitter->setStretchFactor(0, 1);
-	splitter->setStretchFactor(1, 8);
-	splitter->setChildrenCollapsible(false);
-	// Начальные доли: иначе QTabWidget (карта) перетягивает ширину по sizeHint
-	QTimer::singleShot(0, splitter, [splitter]()
-	{
-		const int w = splitter->width();
-		if (w <= 0)
-		{
-			return;
-		}
-		const int left = qBound(260, w / 5, w / 3);
-		splitter->setSizes({ left, w - left });
-	});
+	m_mainSplitter = new QSplitter(Qt::Horizontal, this);
+	m_mainSplitter->addWidget(parametersContainer);
+	m_mainSplitter->addWidget(sessionTabs);
+	m_mainSplitter->setStretchFactor(0, 1);
+	m_mainSplitter->setStretchFactor(1, 8);
+	m_mainSplitter->setChildrenCollapsible(false);
 
 	QVBoxLayout* mainLayout = new QVBoxLayout(this);
 	mainLayout->setContentsMargins(0, 0, 0, 0);
 	mainLayout->setSpacing(0);
-	mainLayout->addWidget(splitter, 1);
+	mainLayout->addWidget(m_mainSplitter, 1);
 	mainLayout->addWidget(m_playerView);
 
 	m_layoutSettleTimer = new QTimer(this);
@@ -116,9 +108,13 @@ SessionWorkspace::SessionWorkspace(Session* session, QWidget *parent) : QFrame(p
 		setChartsInteractionPaused(false);
 	});
 
-	connect(splitter, &QSplitter::splitterMoved, this, [this]()
+	connect(m_mainSplitter, &QSplitter::splitterMoved, this, [this]()
 	{
 		pauseChartsUntilLayoutSettles();
+		if (!m_applyingSplitterSizes)
+		{
+			emit parametersPanelWidthChanged(parametersPanelWidth());
+		}
 	});
 
 	attachModels(m_session);
@@ -273,6 +269,57 @@ void SessionWorkspace::resizeEvent(QResizeEvent* event)
 {
 	QFrame::resizeEvent(event);
 	pauseChartsUntilLayoutSettles();
+}
+
+void SessionWorkspace::showEvent(QShowEvent* event)
+{
+	QFrame::showEvent(event);
+	if (m_pendingParametersWidth > 0)
+	{
+		QTimer::singleShot(0, this, [this]()
+		{
+			applyParametersPanelWidth(m_pendingParametersWidth);
+		});
+	}
+}
+
+int SessionWorkspace::parametersPanelWidth() const
+{
+	if (!m_mainSplitter)
+	{
+		return 0;
+	}
+	const QList<int> sizes = m_mainSplitter->sizes();
+	return sizes.isEmpty() ? 0 : sizes.first();
+}
+
+void SessionWorkspace::setParametersPanelWidth(int width)
+{
+	m_pendingParametersWidth = width;
+	applyParametersPanelWidth(width);
+}
+
+void SessionWorkspace::applyParametersPanelWidth(int leftWidth)
+{
+	if (!m_mainSplitter)
+	{
+		return;
+	}
+
+	const int w = m_mainSplitter->width();
+	if (w <= 0)
+	{
+		m_pendingParametersWidth = leftWidth;
+		return;
+	}
+
+	int left = leftWidth > 0 ? leftWidth : qBound(260, w / 5, w / 3);
+	left = qBound(200, left, qMax(200, w - 120));
+
+	m_applyingSplitterSizes = true;
+	m_mainSplitter->setSizes({ left, w - left });
+	m_applyingSplitterSizes = false;
+	m_pendingParametersWidth = left;
 }
 
 void SessionWorkspace::pauseChartsUntilLayoutSettles()

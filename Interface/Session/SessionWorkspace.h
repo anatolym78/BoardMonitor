@@ -13,6 +13,9 @@ class TrajectoryMapView;
 class PlaybackView;
 class PlayerTemplate;
 class QToolButton;
+class QTimer;
+class QSplitter;
+class QShowEvent;
 
 /**
  * @brief Основное рабочее пространство для одной сессии.
@@ -36,8 +39,15 @@ public:
     ChartsPanel* chartsPanel() const { return m_chartsPanel; }
     TrajectoryMapView* trajectoryMap() const { return m_trajectoryMap; }
 
+    int parametersPanelWidth() const;
+    void setParametersPanelWidth(int width);
+
+signals:
+    void parametersPanelWidthChanged(int width);
+
 protected:
     void resizeEvent(QResizeEvent* event) override;
+    void showEvent(QShowEvent* event) override;
 
 private slots:
     void onShowChartButtonClicked();
@@ -49,6 +59,7 @@ private slots:
 private:
     void setChartsInteractionPaused(bool paused);
     void pauseChartsUntilLayoutSettles();
+    void applyParametersPanelWidth(int leftWidth);
 
     QPointer<Session> m_session;
     TelemetryDataView* m_parametersTree;
@@ -56,10 +67,13 @@ private:
     TrajectoryMapView* m_trajectoryMap = nullptr;
     PlaybackView* m_playerView;
     PlayerTemplate* m_playerTemplate = nullptr;
+    QSplitter* m_mainSplitter = nullptr;
     QToolButton* m_showChartButton;
     QToolButton* m_hideChartButton;
     QTimer* m_layoutSettleTimer = nullptr;
     bool m_chartsInteractionPaused = false;
+    bool m_applyingSplitterSizes = false;
+    int m_pendingParametersWidth = 0;
     /** Курсор MVP-шкалы, замороженный на паузе live (playhead при этом может идти дальше). */
     double m_frozenPlayerCursorSeconds = 0.0;
     bool m_playerCursorFrozen = false;
