@@ -36,6 +36,7 @@ class JSONParameterSerializer {
         void operator()(boost::json::array& container, ParameterType type, const data::BatteryVoltage& voltage);
         void operator()(boost::json::array& container, ParameterType type, const data::Adjustments& adjustments);
         void operator()(boost::json::array& container, ParameterType type, const data::TotalThrottle& throttle);
+        void operator()(boost::json::array& container, ParameterType type, const data::BoardId& board_id);
     };
 
 public:

@@ -8,16 +8,27 @@ namespace radio {
 namespace data {
 
 std::vector<Parameter> ParameterGenerator::generate(int number) {
-    assert(number < int(ParameterType::kTotal) - 3);
+    // Excluded from random pool: Protocol, DataSource, DataDestination, BoardId
+    assert(number < int(ParameterType::kTotal) - 4);
 
     std::random_device device;
     std::mt19937 gen(device());
     std::uniform_int_distribution dist(0, int(ParameterType::kTotal) - 1);
 
-    std::set<int> used = {0, 4, 5};
+    std::set<int> used = {
+        int(ParameterType::kProtocol),
+        int(ParameterType::kDataSource),
+        int(ParameterType::kDataDestination),
+        int(ParameterType::kBoardId)
+    };
 
     std::vector<Parameter> params;
-    params.reserve(number);
+    params.reserve(number + 1);
+
+    {
+        params.emplace_back(ParameterType::kBoardId);
+        std::visit(randomizer_, params.back().data);
+    }
 
     for (int i = 0; i < number; ++i) {
         int type = dist(gen);

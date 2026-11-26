@@ -281,6 +281,8 @@ void ParameterTreeJsonParser::updateJsonFromGroupedObject(const QJsonObject &obj
 {
     m_lastError.clear();
 
+    // Группы пакета (status/flags/motion/controls/attitude/meta и любые новые)
+    // обрабатываются одинаково: ключ → ParameterTreeGroupItem, label → лист.
     for (auto it = obj.constBegin(); it != obj.constEnd(); ++it)
     {
         const QString groupKey = it.key();

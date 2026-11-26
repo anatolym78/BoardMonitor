@@ -147,6 +147,10 @@ public:
         throttle.throttle = value_dist(gen_);
     }
 
+    void operator()(data::BoardId& board_id) {
+        board_id.id = kDefaultEmulatorBoardId;
+    }
+
 private:
     std::random_device device_;
     std::mt19937 gen_ = std::mt19937(device_());

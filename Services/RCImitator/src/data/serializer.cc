@@ -209,6 +209,15 @@ void JSONParameterSerializer::Packager::operator()(
     container.push_back(std::move(object));
 }
 
+void JSONParameterSerializer::Packager::operator()(
+    boost::json::array& container, ParameterType /*type*/, const data::BoardId& board_id) {
+    boost::json::object object;
+    object["label"] = "boardId";
+    object["value"] = board_id.id;
+
+    container.push_back(std::move(object));
+}
+
 std::string JSONParameterSerializer::serialize(const std::vector<Parameter>& params) {
     boost::json::object root;
 
@@ -218,6 +227,7 @@ std::string JSONParameterSerializer::serialize(const std::vector<Parameter>& par
     boost::json::array motion_container;
     boost::json::array controls_container;
     boost::json::array attitude_container;
+    boost::json::array meta_container;
 
     // Fill group containers with parameters
     for (const auto& param : params) {
@@ -253,11 +263,22 @@ std::string JSONParameterSerializer::serialize(const std::vector<Parameter>& par
                 serialize(attitude_container, param);
                 break;
 
+            case ParameterType::kBoardId:
+                serialize(meta_container, param);
+                break;
+
             default:
                 throw std::invalid_argument(
                     "JSONParameterSerializer::serialize unexpected parameter type: " +
                     std::to_string(static_cast<int>(param.type)));
         }
+    }
+
+    // Single-drone imitator: always publish boardId (default 123 if omitted).
+    if (meta_container.empty()) {
+        Parameter boardIdParam(ParameterType::kBoardId);
+        std::get<data::BoardId>(boardIdParam.data).id = kDefaultEmulatorBoardId;
+        serialize(meta_container, boardIdParam);
     }
 
     // Move containers to the root object and serialize the root
@@ -266,6 +287,7 @@ std::string JSONParameterSerializer::serialize(const std::vector<Parameter>& par
     root["motion"] = std::move(motion_container);
     root["controls"] = std::move(controls_container);
     root["attitude"] = std::move(attitude_container);
+    root["meta"] = std::move(meta_container);
 
     return boost::json::serialize(root);
 }

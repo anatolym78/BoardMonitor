@@ -1,4 +1,11 @@
 {
+    "meta": [
+        {
+            "label": "boardId",
+            "value": 123
+        }
+    ],
+
     "status": [
         {
             "label": "timeStamp_ms",

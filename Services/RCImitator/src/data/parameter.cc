@@ -78,6 +78,8 @@ Parameter::Data Parameter::create() {
     case ParameterType::kAdjustmentValues: return Adjustments();
     case ParameterType::kTotalThrottle: return TotalThrottle();
 
+    case ParameterType::kBoardId: return BoardId();
+
     default:
         throw std::invalid_argument(
             "Parameter::create() invalid parameter type");

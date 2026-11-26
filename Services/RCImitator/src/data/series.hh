@@ -121,6 +121,10 @@ namespace radio
 			void operator()(data::Adjustments& adjustments);
 
 			void operator()(data::TotalThrottle& throttle);
+
+			// =========================== meta group ====================
+
+			void operator()(data::BoardId& board_id);
 		};
 	}
 }

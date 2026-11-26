@@ -105,5 +105,12 @@ namespace radio::data
 		adjustments.motors[2] = std::remove_reference_t<MotorValueType>(adjustments_three_func(_us_timestamp));
 		adjustments.motors[3] = std::remove_reference_t<MotorValueType>(adjustments_four_func(_us_timestamp));
 	}
+
+	// =========================== meta group ====================
+
+	void Series::operator()(BoardId& board_id)
+	{
+		board_id.id = kDefaultEmulatorBoardId;
+	}
 }
 

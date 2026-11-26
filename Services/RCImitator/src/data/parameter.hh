@@ -32,7 +32,8 @@ struct Parameter {
         GpsCoordinates,
         BatteryVoltage,
         Adjustments,
-        TotalThrottle
+        TotalThrottle,
+        BoardId
     >;
 
     ParameterType type;

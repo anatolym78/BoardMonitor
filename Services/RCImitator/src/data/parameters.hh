@@ -40,6 +40,8 @@ enum class ParameterType : uint8_t {
     kAdjustmentValues,    // Adjustment values
     kTotalThrottle,       // Total throttle
 
+    kBoardId,             // Board / drone identity (meta group)
+
     kTotal
 };
 
@@ -234,6 +236,18 @@ struct TotalThrottle {
     void next();
     auto operator<=>(const TotalThrottle& other) const = default;
 };
+
+/**
+ * @brief Board / drone identity. Missing in a packet means id 0 (legacy).
+ */
+struct BoardId {
+    int32_t id = 0;
+
+    auto operator<=>(const BoardId& other) const = default;
+};
+
+/** Default board id used by the single-drone imitator. */
+constexpr int32_t kDefaultEmulatorBoardId = 123;
 
 } // namespace data
 } // namespace radio
