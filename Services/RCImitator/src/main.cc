@@ -52,7 +52,7 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    auto driver = builder->setDelay(1).enableAck(false).enableShutdown(true).get();
+    auto driver = builder->setDelay(1).enableAck(false).enableShutdown(true).setBoardCount(1).get();
 
     std::cout << "The driver object has been constructed" << std::endl;
 

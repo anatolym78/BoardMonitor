@@ -33,6 +33,10 @@ public:
      * @return The driver object reference
      */
     virtual IDriverBuilder& enableShutdown(bool enable) = 0;
+    /**
+     * @brief Number of emulated boards (round-robin boardId 0..count-1)
+     */
+    virtual IDriverBuilder& setBoardCount(int count) = 0;
 
     /**
      * @brief Get the constructed driver object

@@ -75,13 +75,12 @@ void BoardStationApp::connectSignals()
 	if (liveSession() && m_telemetryIngestService)
 	{
 		connect(m_telemetryIngestService, &TelemetryIngestService::snapshotReady,
-			liveSession()->storage(), &ParameterTreeStorage::appendSnapshot,
-			Qt::QueuedConnection);
-
-		connect(m_telemetryIngestService, &TelemetryIngestService::snapshotReady,
-			liveSession(), [this](ParameterTreeStorage*)
+			liveSession(), [this](ParameterTreeStorage* snapshot)
 			{
-				liveSession()->incrementMessageCount();
+				if (auto* live = liveSession())
+				{
+					live->ingestSnapshot(snapshot);
+				}
 			},
 			Qt::QueuedConnection);
 

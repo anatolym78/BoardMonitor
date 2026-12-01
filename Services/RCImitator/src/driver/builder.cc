@@ -24,6 +24,13 @@ IDriverBuilder& DriverBuilder::enableShutdown(bool enable) {
     return *this;
 }
 
+IDriverBuilder& DriverBuilder::setBoardCount(int count) {
+    if (auto* imitator = dynamic_cast<DriverImitator*>(driver_.get())) {
+        imitator->setBoardCount(count);
+    }
+    return *this;
+}
+
 DriverBuilder::Driver_Ptr DriverBuilder::get() {
     Driver_Ptr result;
     driver_.swap(result);

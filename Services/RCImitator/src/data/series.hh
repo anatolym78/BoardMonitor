@@ -70,6 +70,8 @@ namespace radio
 			static constexpr int32_t kGpsCenterLat = 557558000; // 55.7558°
 			static constexpr int32_t kGpsCenterLon = 376173000; // 37.6173°
 
+			int32_t board_id_ = 0;
+
 		public:
 			Series() = default;
 
@@ -78,6 +80,8 @@ namespace radio
 			 * @param us Elapsed time in us
 			 */
 			void setElapsedUs(int64_t us) { _us_timestamp = us; }
+
+			void setBoardId(int32_t board_id) { board_id_ = board_id; }
 
 			void operator()(data::Protocol& protocol);
 

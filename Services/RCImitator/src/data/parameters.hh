@@ -246,8 +246,11 @@ struct BoardId {
     auto operator<=>(const BoardId& other) const = default;
 };
 
-/** Default board id used by the single-drone imitator. */
-constexpr int32_t kDefaultEmulatorBoardId = 123;
+/** Fallback board id when meta.boardId is omitted. */
+constexpr int32_t kDefaultEmulatorBoardId = 0;
+
+/** GPS orbit period used for multi-board phase offsets (matches Series gps_* funcs). */
+constexpr int64_t kEmulatorGpsOrbitPeriodUs = 120LL * 1000000LL;
 
 } // namespace data
 } // namespace radio

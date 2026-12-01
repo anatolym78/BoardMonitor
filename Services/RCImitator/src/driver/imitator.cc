@@ -1,5 +1,6 @@
 #include "imitator.hh"
 
+#include <algorithm>
 #include <random>
 
 #include "../data/generator.hh"
@@ -15,6 +16,7 @@ namespace driver {
 
 DriverImitator::DriverImitator() : loop_timer_(new QTimer(this)) {
     connect(loop_timer_, &QTimer::timeout, this, &DriverImitator::onLoopTimerTimeout);
+    loop_timer_->setTimerType(Qt::PreciseTimer);
 }
 
 void DriverImitator::setDelay(int delay) {
@@ -29,6 +31,27 @@ void DriverImitator::enableShutdown(bool enable) {
     enable_shutdown_ = enable;
 }
 
+int DriverImitator::loopIntervalMs() const {
+    // Round-robin: ускоряем тик в N раз, чтобы каждый борт получал ~тот же rate, что при N=1.
+    return std::max(1, kBaseLoopIntervalMs / std::max(1, board_count_));
+}
+
+void DriverImitator::updateLoopInterval() {
+    if (!loop_timer_) {
+        return;
+    }
+    const int interval = loopIntervalMs();
+    loop_timer_->setInterval(interval);
+}
+
+void DriverImitator::setBoardCount(int count) {
+    board_count_ = count > 0 ? count : 1;
+    if (next_board_index_ >= board_count_) {
+        next_board_index_ = 0;
+    }
+    updateLoopInterval();
+}
+
 void DriverImitator::start() {
     if (state_ == State::kConnected) {
         return;
@@ -38,7 +61,8 @@ void DriverImitator::start() {
     emitStateChanged(state_);
 
     board_clock_.start();
-    loop_timer_->start(10);
+    updateLoopInterval();
+    loop_timer_->start(loopIntervalMs());
 }
 
 void DriverImitator::stop() {
@@ -88,9 +112,14 @@ void DriverImitator::onLoopTimerTimeout() {
         if (counters_.send >= send_delay_) {
             counters_.send = 0;
 
-            //auto params = data::ParameterGenerator::generate(10);
-			auto params = data::ParameterSeriesGenerator::generate(
-				10, board_clock_.nsecsElapsed() / 1000);
+            const int board_id = next_board_index_;
+            next_board_index_ = (next_board_index_ + 1) % board_count_;
+
+            auto params = data::ParameterSeriesGenerator::generate(
+                10,
+                board_clock_.nsecsElapsed() / 1000,
+                board_id,
+                board_count_);
             emitDataAvailable(QString::fromStdString(
                 data::JSONParameterSerializer::serialize(params)));
 

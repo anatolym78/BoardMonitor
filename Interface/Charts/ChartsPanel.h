@@ -57,6 +57,8 @@ public:
 	void setModel(ChartsModel* chartsModel);
 	void setPlayer(DataPlayer* player);
 	void setInteractionPaused(bool paused);
+	/** Полностью перечитать открытые series из текущего storage (смена борта). */
+	void reloadVisibleSeriesFromStorage();
 
 	void setShowTimeCursor(bool enabled);
 	void setValueAxisExpandOnly(bool enabled);

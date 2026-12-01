@@ -104,7 +104,11 @@ bool DriverAdapter::createDriver(const QString& pluginName)
 		return false;
 	}
 
-	m_driver = builder->setDelay(1).enableAck(false).enableShutdown(true).get();
+	m_driver = builder->setDelay(1)
+		.enableAck(false)
+		.enableShutdown(true)
+		.setBoardCount(4)
+		.get();
 	m_driver->enableShutdown(false);
 	m_currentPlugin = pluginName;
 

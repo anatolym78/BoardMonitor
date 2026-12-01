@@ -34,6 +34,7 @@ public:
      * @return The driver object reference
      */
     IDriverBuilder& enableShutdown(bool enable) override;
+    IDriverBuilder& setBoardCount(int count) override;
 
     /**
      * @brief Get the constructed driver object

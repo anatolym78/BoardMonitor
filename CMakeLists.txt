@@ -174,6 +174,8 @@ set(
     Model/Telemetry/TelemetryIngestService.h
     Model/Telemetry/TelemetryIngestWorker.cpp
     Model/Telemetry/TelemetryIngestWorker.h
+    Model/Telemetry/LiveBoardStorageHub.cpp
+    Model/Telemetry/LiveBoardStorageHub.h
     Model/Parameters/Tree/ParameterTreeGroupItem.cpp
     Model/Parameters/Tree/ParameterTreeGroupItem.h
     Model/Parameters/Tree/ParameterTreeHistoryItem.cpp

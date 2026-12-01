@@ -22,15 +22,24 @@ DriverDataPlayer::~DriverDataPlayer()
 
 void DriverDataPlayer::setStorage(ParameterTreeStorage* storage)
 {
-	if (m_storage)
+	if (m_storage == storage)
 	{
 		return;
 	}
 
+	if (m_storage)
+	{
+		disconnect(m_storage, &ParameterTreeStorage::valueAdded,
+			this, &DriverDataPlayer::onStorageValueAdded);
+	}
+
 	DataPlayer::setStorage(storage);
 
-	connect(m_storage, &ParameterTreeStorage::valueAdded,
-		this, &DriverDataPlayer::onStorageValueAdded);
+	if (m_storage)
+	{
+		connect(m_storage, &ParameterTreeStorage::valueAdded,
+			this, &DriverDataPlayer::onStorageValueAdded);
+	}
 }
 
 double DriverDataPlayer::dataHeadElapsed() const

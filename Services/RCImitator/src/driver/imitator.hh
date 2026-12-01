@@ -39,6 +39,11 @@ public:
     void enableShutdown(bool enable) override;
 
     /**
+     * @brief Number of emulated boards; packets round-robin boardId in [0, count).
+     */
+    void setBoardCount(int count);
+
+    /**
      * @brief Start the driver
      */
     void start() override;
@@ -57,12 +62,19 @@ private slots:
     void onLoopTimerTimeout();
 
 private:
+    void updateLoopInterval();
+    int loopIntervalMs() const;
+
     QTimer* loop_timer_ = nullptr;
     /** Бортовые часы: реальное время от запуска драйвера. */
     QElapsedTimer board_clock_;
     std::atomic<State> state_ = State::kDisconnected;
 
+    static constexpr int kBaseLoopIntervalMs = 10;
+
     int send_delay_ = 0;
+    int board_count_ = 1;
+    int next_board_index_ = 0;
 
     bool enable_ack_ = false;
 

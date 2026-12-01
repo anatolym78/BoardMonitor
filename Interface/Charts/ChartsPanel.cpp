@@ -556,6 +556,50 @@ void ChartsPanel::fillSeriesFromStorage(int chartIndex, const QString& label)
 	updateValueAxisFromVisible(chart);
 }
 
+void ChartsPanel::reloadVisibleSeriesFromStorage()
+{
+	if (!m_player || !m_player->storage())
+	{
+		return;
+	}
+
+	ParameterTreeStorage* storage = m_player->storage();
+	for (int chartIndex = 0; chartIndex < m_charts.count(); ++chartIndex)
+	{
+		auto& chart = m_charts[chartIndex];
+		for (auto it = chart.seriesMap.begin(); it != chart.seriesMap.end(); ++it)
+		{
+			QCPGraph* graph = it.value();
+			if (!graph)
+			{
+				continue;
+			}
+
+			graph->data()->clear();
+			if (ParameterTreeHistoryItem* history = storage->findHistoryItemByFullName(it.key()))
+			{
+				appendNumericPoints(graph, history->timestamps(), history->values());
+			}
+		}
+
+		chart.isAxesInitialized = false;
+		chart.valueAxisInitialized = false;
+		chart.windowInitialized = false;
+		chart.valueEnvelopeLower = 0.0;
+		chart.valueEnvelopeUpper = 1.0;
+
+		const double cursorKey = currentCursorKey();
+		updateTimeWindow(chart, cursorKey, false);
+		updateTimeCursor(chart, cursorKey);
+		trimSeriesOutsideWindow(chart);
+		updateValueAxisFromVisible(chart);
+		if (chart.view)
+		{
+			chart.view->replot(QCustomPlot::rpQueued);
+		}
+	}
+}
+
 void ChartsPanel::onSeriesRemoved(int chartIndex, const QString& label)
 {
 	if (chartIndex < 0 || chartIndex >= m_charts.count()) return;

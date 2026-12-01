@@ -110,7 +110,7 @@ namespace radio::data
 
 	void Series::operator()(BoardId& board_id)
 	{
-		board_id.id = kDefaultEmulatorBoardId;
+		board_id.id = board_id_;
 	}
 }
 

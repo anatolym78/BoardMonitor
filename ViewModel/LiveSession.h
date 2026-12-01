@@ -4,6 +4,11 @@
 #include "Session.h"
 #include "./../Model/Parameters/Tree/ParameterTreeHistoryItem.h"
 
+#include <QList>
+
+class LiveBoardStorageHub;
+class ParameterTreeStorage;
+
 /**
  * @brief Класс для представления живой сессии (поток данных от драйвера)
  */
@@ -28,6 +33,14 @@ public:
 	// Реализация методов для работы с хранилищем
 	void clearStorage() override;
 
+	/** Роутинг пакета в storage нужного boardId. */
+	void ingestSnapshot(ParameterTreeStorage* snapshot);
+
+	LiveBoardStorageHub* boardStorageHub() const { return m_boardHub; }
+	void setActiveBoardId(qint32 boardId);
+	qint32 activeBoardId() const;
+	QList<qint32> knownBoardIds() const;
+
 	// Методы для управления живой сессией
 	void startSession();
 	void stopSession();
@@ -46,8 +59,15 @@ signals:
 	void sessionStopped();
 	void recordingStateChanged(bool recording);
 	void storageCleared();
+	void boardAppeared(qint32 boardId);
+	void activeBoardChanged(qint32 boardId);
 
 private:
+	void bindActiveStorage();
+	void connectStorageSignals(ParameterTreeStorage* storage);
+
+	LiveBoardStorageHub* m_boardHub = nullptr;
+	QMetaObject::Connection m_valueAddedConnection;
 	QDateTime m_startTime;
 	int m_messageCount;
 	int m_parameterCount;

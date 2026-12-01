@@ -8,12 +8,30 @@ namespace radio
 {
     namespace data
     {
-        std::vector<Parameter> ParameterSeriesGenerator::generate(int number, int64_t elapsed_us)
+        std::vector<Parameter> ParameterSeriesGenerator::generate(
+            int number,
+            int64_t elapsed_us,
+            int32_t board_id,
+            int board_count)
         {
             // Excluded from random pool: Protocol, DataSource, DataDestination, BoardId
             assert(number < int(ParameterType::kTotal) - 4);
 
-            series_.setElapsedUs(elapsed_us);
+            if (board_count < 1)
+            {
+                board_count = 1;
+            }
+
+            // Phase step 180°/N along the GPS orbit (shared lat/lon period).
+            // Δt = (π/N) / 2π * T = T / (2N)
+            const int64_t phase_offset_us = (board_count > 1)
+                ? static_cast<int64_t>(
+                    (static_cast<double>(kEmulatorGpsOrbitPeriodUs) * board_id)
+                    / (2.0 * board_count))
+                : 0;
+
+            series_.setElapsedUs(elapsed_us + phase_offset_us);
+            series_.setBoardId(board_id);
 
             std::random_device device;
             std::mt19937 gen(device());
@@ -29,7 +47,6 @@ namespace radio
             std::vector<Parameter> params;
             params.reserve(number + 1);
 
-            // Always publish meta.boardId for the current single-drone imitator.
             {
                 params.emplace_back(ParameterType::kBoardId);
                 std::visit(series_, params.back().data);

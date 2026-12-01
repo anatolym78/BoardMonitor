@@ -12,7 +12,9 @@ class ChartsPanel;
 class TrajectoryMapView;
 class PlaybackView;
 class PlayerTemplate;
+class LiveSession;
 class QToolButton;
+class QComboBox;
 class QTimer;
 class QSplitter;
 class QShowEvent;
@@ -55,11 +57,18 @@ private slots:
     void onHideAllChartsButtonClicked();
     void onParameterDoubleClicked(const QModelIndex& index);
     void syncPlayerTimeline();
+    void onBoardComboActivated(int index);
+    void onLiveBoardAppeared(qint32 boardId);
+    void onLiveActiveBoardChanged(qint32 boardId);
 
 private:
     void setChartsInteractionPaused(bool paused);
     void pauseChartsUntilLayoutSettles();
     void applyParametersPanelWidth(int leftWidth);
+    void setupLiveBoardSwitcher(LiveSession* live);
+    void addBoardComboItem(qint32 boardId);
+    int boardComboIndexForId(qint32 boardId) const;
+    void refreshViewsForActiveBoard();
 
     QPointer<Session> m_session;
     TelemetryDataView* m_parametersTree;
@@ -68,6 +77,7 @@ private:
     PlaybackView* m_playerView;
     PlayerTemplate* m_playerTemplate = nullptr;
     QSplitter* m_mainSplitter = nullptr;
+    QComboBox* m_boardCombo = nullptr;
     QToolButton* m_showChartButton;
     QToolButton* m_hideChartButton;
     QTimer* m_layoutSettleTimer = nullptr;

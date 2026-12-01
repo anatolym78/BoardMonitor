@@ -7,20 +7,23 @@
 #include "../../Mvc/PlayerDocument.h"
 #include "../../Mvc/PlayerView.h"
 #include "../../ViewModel/DataPlayer.h"
+#include "../../ViewModel/LiveSession.h"
+#include "../../ViewModel/DriverDataPlayer.h"
+#include "../../Model/Parameters/Tree/ParameterTreeStorage.h"
 
 #include <QSplitter>
 #include <QVBoxLayout>
 #include <QTabWidget>
 #include <QItemSelectionModel>
 #include <QToolButton>
+#include <QComboBox>
 #include <QHBoxLayout>
 #include <QTimer>
 #include <QResizeEvent>
 #include <QShowEvent>
 #include <QIcon>
 #include <QSizePolicy>
-#include "../../Model/Parameters/Tree/ParameterTreeStorage.h"
-#include "../../ViewModel/DriverDataPlayer.h"
+#include <QSignalBlocker>
 
 SessionWorkspace::SessionWorkspace(Session* session, QWidget *parent) : QFrame(parent)
 {
@@ -49,11 +52,19 @@ SessionWorkspace::SessionWorkspace(Session* session, QWidget *parent) : QFrame(p
 	chartButtonsLayout->addWidget(m_hideChartButton, 0, Qt::AlignLeft);
 	chartButtonsLayout->addStretch(1);
 
+	m_boardCombo = new QComboBox(this);
+	m_boardCombo->setIconSize(QSize(16, 16));
+	m_boardCombo->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+	m_boardCombo->setVisible(false);
+	connect(m_boardCombo, QOverload<int>::of(&QComboBox::activated),
+		this, &SessionWorkspace::onBoardComboActivated);
+
 	m_parametersTree = new TelemetryDataView(this);
 
 	QVBoxLayout* parametersLayout = new QVBoxLayout();
 	parametersLayout->setContentsMargins(0, 0, 0, 0);
 	parametersLayout->setSpacing(5);
+	parametersLayout->addWidget(m_boardCombo);
 	parametersLayout->addLayout(chartButtonsLayout);
 	parametersLayout->addWidget(m_parametersTree, 1);
 
@@ -119,10 +130,145 @@ SessionWorkspace::SessionWorkspace(Session* session, QWidget *parent) : QFrame(p
 
 	attachModels(m_session);
 
+	if (auto* live = qobject_cast<LiveSession*>(m_session.data()))
+	{
+		setupLiveBoardSwitcher(live);
+	}
+
 	m_parametersTree->setExpandsOnDoubleClick(false);
 	connect(m_parametersTree, &QTreeView::doubleClicked,
 		this, &SessionWorkspace::onParameterDoubleClicked);
 	connect(m_parametersTree, &TelemetryDataView::itemHovered, m_chartsPanel, &ChartsPanel::onParameterItemHovered);
+}
+
+void SessionWorkspace::setupLiveBoardSwitcher(LiveSession* live)
+{
+	if (!live || !m_boardCombo)
+	{
+		return;
+	}
+
+	m_boardCombo->clear();
+
+	for (const qint32 boardId : live->knownBoardIds())
+	{
+		addBoardComboItem(boardId);
+	}
+
+	const int activeIndex = boardComboIndexForId(live->activeBoardId());
+	if (activeIndex >= 0)
+	{
+		m_boardCombo->setCurrentIndex(activeIndex);
+	}
+	m_boardCombo->setVisible(m_boardCombo->count() > 0);
+
+	connect(live, &LiveSession::boardAppeared,
+		this, &SessionWorkspace::onLiveBoardAppeared);
+	connect(live, &LiveSession::activeBoardChanged,
+		this, &SessionWorkspace::onLiveActiveBoardChanged);
+}
+
+void SessionWorkspace::addBoardComboItem(qint32 boardId)
+{
+	if (!m_boardCombo || boardComboIndexForId(boardId) >= 0)
+	{
+		return;
+	}
+
+	const QIcon icon(QStringLiteral(":/Resources/icons8-data-source-16.png"));
+	const QString text = QStringLiteral("board_%1").arg(boardId);
+
+	int insertAt = m_boardCombo->count();
+	for (int i = 0; i < m_boardCombo->count(); ++i)
+	{
+		if (boardId < m_boardCombo->itemData(i).toInt())
+		{
+			insertAt = i;
+			break;
+		}
+	}
+
+	m_boardCombo->insertItem(insertAt, icon, text, QVariant::fromValue(boardId));
+}
+
+int SessionWorkspace::boardComboIndexForId(qint32 boardId) const
+{
+	if (!m_boardCombo)
+	{
+		return -1;
+	}
+	for (int i = 0; i < m_boardCombo->count(); ++i)
+	{
+		if (m_boardCombo->itemData(i).toInt() == boardId)
+		{
+			return i;
+		}
+	}
+	return -1;
+}
+
+void SessionWorkspace::onLiveBoardAppeared(qint32 boardId)
+{
+	addBoardComboItem(boardId);
+	if (!m_boardCombo)
+	{
+		return;
+	}
+	m_boardCombo->setVisible(true);
+	if (m_boardCombo->count() == 1)
+	{
+		m_boardCombo->setCurrentIndex(0);
+	}
+}
+
+void SessionWorkspace::onLiveActiveBoardChanged(qint32 boardId)
+{
+	addBoardComboItem(boardId);
+	const int index = boardComboIndexForId(boardId);
+	if (index >= 0 && m_boardCombo)
+	{
+		const QSignalBlocker blocker(m_boardCombo);
+		m_boardCombo->setCurrentIndex(index);
+	}
+	refreshViewsForActiveBoard();
+}
+
+void SessionWorkspace::onBoardComboActivated(int index)
+{
+	auto* live = qobject_cast<LiveSession*>(m_session.data());
+	if (!live || !m_boardCombo || index < 0)
+	{
+		return;
+	}
+
+	const qint32 boardId = m_boardCombo->itemData(index).toInt();
+	if (boardId == live->activeBoardId())
+	{
+		return;
+	}
+
+	live->setActiveBoardId(boardId);
+}
+
+void SessionWorkspace::refreshViewsForActiveBoard()
+{
+	if (!m_session)
+	{
+		return;
+	}
+
+	if (m_trajectoryMap)
+	{
+		m_trajectoryMap->setStorage(m_session->storage());
+	}
+
+	if (m_chartsPanel)
+	{
+		m_chartsPanel->setModel(m_session->chartsModel());
+		m_chartsPanel->setPlayer(m_session->player());
+		// Старые точки другого борта иначе остаются: live только дописывает
+		m_chartsPanel->reloadVisibleSeriesFromStorage();
+	}
 }
 
 void SessionWorkspace::attachModels(Session* session)
